@@ -203,6 +203,12 @@ con una sola la venta quedaría cobrada a medias.
   al campo de receta si el grupo la exige (`checkout.ts:357-363`). Los datos de receta se
   envían aunque el grupo no los exija, si el cajero los capturó (`checkout.ts:277-279`,
   `635-641`); `prescriptionRetained` solo cuando el grupo lo exige (`checkout.ts:644`).
+- Médico registrado: un `p-select` arriba del panel de receta lista `doctorOptions()`, los
+  `ServiceCatalogService.providers` activos (los mismos de las comisiones de servicios).
+  `pickDoctor()` llena `doctorName`/`doctorLicense`; limpiar la selección los vacía y editar
+  a mano nombre o cédula la suelta. Solo se muestra si hay doctores (con más de 5, con
+  filtro por nombre/cédula). El payload no cambia; un doctor sin cédula en el panel obliga a
+  capturarla.
 - Facturación: `requiresInvoice`, `billingRfc`, `billingName`, `billingUsoCfdi` (G03,
   D01, S01) y `billingEmail` (`checkout.ts:155-166`). `billingOk()` pide RFC ≥ 12 y razón
   social (`checkout.ts:280-285`). Se prellena desde el cliente seleccionado

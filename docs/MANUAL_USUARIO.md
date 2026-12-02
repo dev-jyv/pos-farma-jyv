@@ -275,6 +275,7 @@ El sistema aplica las reglas del artículo 226 de la Ley General de Salud según
 
 En la ventana de cobro, la columna derecha muestra un aviso ámbar con **qué producto** es controlado y **de qué grupo**, y los campos de receta:
 
+- **Médico registrado** — lista de los doctores dados de alta en el panel (solo aparece si hay alguno; con más de 5 puedes buscar por nombre o cédula). Al elegir uno se llenan solos el nombre y la cédula. Si el médico no está en la lista, usa la ✕ (**Otro médico (capturar abajo)**) y escribe sus datos a mano. Si el doctor no tiene cédula en el panel, escríbela tú.
 - **Médico** — nombre completo. Obligatorio si el grupo pide receta.
 - **Cédula profesional** — 7 u 8 dígitos, solo números.
 - **Folio de receta** — dice *Obligatorio* u *Opcional* según el grupo.
