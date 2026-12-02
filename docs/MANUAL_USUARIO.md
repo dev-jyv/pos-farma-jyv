@@ -612,7 +612,7 @@ Con una ventana abierta, los atajos de la pantalla de venta **no** se disparan: 
 
 | Situación | Qué hacer |
 |---|---|
-| *"Abre un turno de caja antes de vender"* | Abre el turno con el monto inicial |
+| *"Abre un turno de caja antes de vender"* | Abre el turno (toma el fondo del cierre anterior) |
 | *"Tu rol no tiene permiso para registrar ventas"* | Tu usuario es de solo consulta. Avisa al administrador |
 | El buscador está deshabilitado | No hay turno abierto |
 | *"Producto no encontrado"* | Código mal leído, o el producto no está en el catálogo. Búscalo por nombre |
@@ -646,7 +646,7 @@ Con una ventana abierta, los atajos de la pantalla de venta **no** se disparan: 
 
 ## 20. Buenas prácticas de caja
 
-1. **Cuenta el fondo antes de abrir el turno.** El corte al final se compara contra ese número.
+1. **Si al abrir el cajón no coincide con el fondo del cierre anterior, avisa al administrador.** El fondo no se puede cambiar al abrir; la diferencia aparecerá en tu corte.
 2. **Pide la receta cuando suena el aviso**, no al cobrar.
 3. **Escribe el efectivo contado real** al cerrar, no el esperado. Una diferencia registrada es información; una diferencia oculta es un problema.
 4. **No descartes ventas rechazadas por tu cuenta.** Ese dinero ya entró.
