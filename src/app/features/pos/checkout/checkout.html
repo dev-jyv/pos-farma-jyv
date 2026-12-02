@@ -381,6 +381,26 @@
 
         @if (prescriptionPanelOpen()) {
           <div id="prescriptionPanel" class="space-y-3 border-t border-slate-100 p-3">
+            @if (doctorOptions().length > 0) {
+              <div>
+                <label for="registeredDoctor" class="mb-1 block text-xs font-medium text-slate-600">
+                  {{ 'checkout.registeredDoctor' | translate }}
+                </label>
+                <p-select
+                  inputId="registeredDoctor"
+                  [options]="doctorOptions()"
+                  [ngModel]="selectedDoctorId()"
+                  (ngModelChange)="pickDoctor($event ?? null)"
+                  optionLabel="name"
+                  optionValue="id"
+                  [filter]="doctorOptions().length > 5"
+                  filterBy="name,license"
+                  [showClear]="true"
+                  [placeholder]="'checkout.otherDoctor' | translate"
+                  styleClass="w-full"
+                />
+              </div>
+            }
             <div>
               <label for="doctorName" class="mb-1 block text-xs font-medium text-slate-600">
                 {{ 'checkout.doctor' | translate }}
@@ -393,7 +413,7 @@
                 id="doctorName"
                 class="w-full"
                 [ngModel]="doctorName()"
-                (ngModelChange)="doctorName.set($event ?? '')"
+                (ngModelChange)="doctorName.set($event ?? ''); selectedDoctorId.set(null)"
                 [placeholder]="'checkout.doctorPlaceholder' | translate"
                 [attr.aria-required]="needsPrescription()"
                 [attr.aria-invalid]="isBlocked('prescription') ? 'true' : null"
@@ -413,7 +433,7 @@
                   inputmode="numeric"
                   maxlength="8"
                   [ngModel]="doctorLicense()"
-                  (ngModelChange)="doctorLicense.set($event ?? '')"
+                  (ngModelChange)="doctorLicense.set($event ?? ''); selectedDoctorId.set(null)"
                   [placeholder]="'checkout.doctorLicensePlaceholder' | translate"
                   [attr.aria-required]="needsPrescription()"
                   [attr.aria-invalid]="isBlocked('prescription') ? 'true' : null"

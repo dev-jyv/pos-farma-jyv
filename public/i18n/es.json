@@ -905,6 +905,8 @@
     "prescriptionOptional": "Registrar receta",
     "optionalParen": "(opcional)",
     "doctor": "Médico",
+    "registeredDoctor": "Médico registrado",
+    "otherDoctor": "Otro médico (capturar abajo)",
     "doctorPlaceholder": "Nombre del médico",
     "doctorLicense": "Cédula profesional",
     "doctorLicensePlaceholder": "7 u 8 dígitos",

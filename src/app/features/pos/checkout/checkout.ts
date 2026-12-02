@@ -70,6 +70,7 @@ import {
 import { SaleService, newIdempotencyKey } from '../services/sale.service';
 import { PromoService, closedPromotionFromError } from '../services/promo.service';
 import { CouponService } from '../services/coupon.service';
+import { ServiceCatalogService } from '../services/service-catalog.service';
 import { roundMoney } from '../../../shared/utils/money';
 import { resolveTender } from '../../../shared/utils/tender';
 
@@ -139,6 +140,7 @@ export class Checkout {
   private readonly cashDrawer = inject(CashDrawerService);
   private readonly promoService = inject(PromoService);
   private readonly couponService = inject(CouponService);
+  private readonly serviceCatalog = inject(ServiceCatalogService);
   /**
    * `takeUntilDestroyed()` sin argumento exige contexto de inyección, y el sondeo
    * de la terminal arranca dentro de un `subscribe` (ya fuera de él): sin este
@@ -233,6 +235,12 @@ export class Checkout {
 
   readonly doctorName = signal('');
   readonly doctorLicense = signal('');
+  /** Doctores dados de alta en el panel (los mismos de los servicios); llenan nombre y cédula. */
+  readonly doctorOptions = computed(() =>
+    this.serviceCatalog.providers().filter((provider) => provider.isActive !== false),
+  );
+  /** `null` = otro médico, capturado a mano. */
+  readonly selectedDoctorId = signal<string | null>(null);
   readonly prescriptionFolio = signal('');
   /** Confirmación física: la receta se quedó en la farmacia (grupos I a III). */
   readonly prescriptionRetained = signal(false);
@@ -975,6 +983,7 @@ export class Checkout {
     this.cardOrderStartedAt.set(null);
     this.cardPolling.set(false);
     this.devicesError.set(null);
+    this.selectedDoctorId.set(null);
     this.doctorName.set('');
     this.doctorLicense.set('');
     this.prescriptionFolio.set('');
@@ -990,5 +999,13 @@ export class Checkout {
     this.billingName.set('');
     this.billingUsoCfdi.set('G03');
     this.billingEmail.set('');
+  }
+
+  /** Elegir un doctor registrado llena sus datos; quitarlo deja los campos vacíos para otro médico. */
+  pickDoctor(id: string | null): void {
+    const provider = this.doctorOptions().find((option) => option.id === id) ?? null;
+    this.selectedDoctorId.set(provider?.id ?? null);
+    this.doctorName.set(provider?.name ?? '');
+    this.doctorLicense.set(provider?.license ?? '');
   }
 }

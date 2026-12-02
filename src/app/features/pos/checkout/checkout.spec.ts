@@ -15,6 +15,7 @@ import { CustomerService } from '../services/customer.service';
 import { MercadoPagoService, PointOrder } from '../services/mercado-pago.service';
 import { PromoService } from '../services/promo.service';
 import { SaleService } from '../services/sale.service';
+import { ServiceCatalogService } from '../services/service-catalog.service';
 import { Checkout } from './checkout';
 
 function product(overrides: Partial<Product> = {}): Product {
@@ -368,6 +369,23 @@ describe('Checkout', () => {
 
       expect(component.prescriptionError()).toBeNull();
       expect(component.canConfirm()).toBe(true);
+    });
+
+    it('elegir un doctor registrado llena nombre y cédula; quitarlo los vacía', () => {
+      TestBed.inject(ServiceCatalogService).providers.set([
+        { id: 'd1', name: 'Dra. Ana Ruiz', license: '1234567' },
+        { id: 'd2', name: 'Dr. Baja', license: '7654321', isActive: false },
+      ]);
+      expect(component.doctorOptions().map((doctor) => doctor.id)).toEqual(['d1']);
+
+      component.pickDoctor('d1');
+      expect(component.doctorName()).toBe('Dra. Ana Ruiz');
+      expect(component.doctorLicense()).toBe('1234567');
+
+      component.pickDoctor(null);
+      expect(component.selectedDoctorId()).toBeNull();
+      expect(component.doctorName()).toBe('');
+      expect(component.doctorLicense()).toBe('');
     });
   });
 
