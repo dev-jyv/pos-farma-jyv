@@ -21,6 +21,15 @@ describe('logger', () => {
     expect(lines[1].level).toBe('error');
   });
 
+  it('los datos del evento no pisan ts, level ni event', () => {
+    const dir = tmp();
+    const log = createLogger(dir, () => new Date('2026-10-10T12:00:00Z'));
+    log.info('renderer', { ts: '1999-01-01', level: 'error', event: 'falso', ok: true });
+    const [line] = fs.readFileSync(path.join(dir, 'farmajyv-2026-10-10.log'), 'utf8').trim().split('\n').map(JSON.parse);
+    expect(line).toMatchObject({ ts: '2026-10-10T12:00:00.000Z', level: 'info', event: 'renderer', ok: true });
+    expect(Object.keys(line).slice(0, 3)).toEqual(['ts', 'level', 'event']);
+  });
+
   it('omite campos sensibles y recorta textos largos', () => {
     const dir = tmp();
     const log = createLogger(dir, () => new Date('2026-10-10T12:00:00Z'));

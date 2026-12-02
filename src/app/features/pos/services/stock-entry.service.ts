@@ -1,4 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { TranslateService } from '@ngx-translate/core';
 import { Injectable, Injector, inject, signal } from '@angular/core';
 import {
   EMPTY,
@@ -100,11 +101,14 @@ export function stockEntryWarnings(response: unknown): string[] {
 }
 
 /** Texto para el cajero de una advertencia de entrada. */
-function warningMessage(code: string, lotNumber: string, productName: string): string {
-  if (code === LOT_EXPIRY_MISMATCH) {
-    return `El lote ${lotNumber} de ${productName} ya existía con otra caducidad. Revisa la factura.`;
-  }
-  return `Entrada de ${productName} (lote ${lotNumber}): ${code}.`;
+function warningMessage(
+  t: (key: string, params?: Record<string, unknown>) => string,
+  code: string,
+  lotNumber: string,
+  productName: string,
+): string {
+  const params = { lot: lotNumber, name: productName, code };
+  return t(code === LOT_EXPIRY_MISMATCH ? 'stockEntry.msg.lotExpiryMismatch' : 'stockEntry.msg.entryWarning', params);
 }
 
 /**
@@ -203,8 +207,12 @@ export class StockEntryService {
 
   private readonly autoPush = inject(AutoPushService);
   private readonly injector = inject(Injector);
+  private readonly translate = inject(TranslateService);
 
-  private flushing = false;
+  private t(key: string, params?: Record<string, unknown>): string {
+    return this.translate.instant(key, params) as string;
+  }
+
 
   /** Avisos del empuje en curso; se muestran juntos al terminar. */
   private pendingWarnings: string[] = [];
@@ -361,12 +369,14 @@ flushQueueAsync(): Promise<void> {
     const tabla = ENTRY_IN_PROGRESS_BACKOFF_MS[Math.min(attempts, ENTRY_IN_PROGRESS_BACKOFF_MS.length) - 1];
     const retryAfter =
       error instanceof HttpErrorResponse ? Number(error.headers?.get('Retry-After')) : Number.NaN;
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : tabla;
+    // Con tope en el máximo de la tabla: un header desmedido no congela la entrada.
+    const maxDelay = ENTRY_IN_PROGRESS_BACKOFF_MS[ENTRY_IN_PROGRESS_BACKOFF_MS.length - 1];
+    const delay =
+      Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, maxDelay) : tabla;
     this.inProgressBackoff.set(id, { attempts, until: Date.now() + delay });
   }
 
   private flush$(): Observable<unknown> {
-    this.flushing = true;
     return from(Promise.all([this.api().getPendingStockEntries(), this.deviceId()]))
       .pipe(
         concatMap(([pending, deviceId]) =>
@@ -395,9 +405,10 @@ flushQueueAsync(): Promise<void> {
               for (const code of stockEntryWarnings(response)) {
                 this.pendingWarnings.push(
                   warningMessage(
+                    (key, params) => this.t(key, params),
                     code,
                     payload.lotNumber ?? '',
-                    result.product?.name ?? payload.product?.name ?? 'producto',
+                    result.product?.name ?? payload.product?.name ?? this.t('stockEntry.msg.productFallback'),
                   ),
                 );
               }
@@ -458,7 +469,6 @@ flushQueueAsync(): Promise<void> {
           ),
         ),
         finalize(() => {
-          this.flushing = false;
           this.refreshPending();
           this.showWarnings();
         }),
@@ -476,7 +486,7 @@ flushQueueAsync(): Promise<void> {
       return;
     }
     try {
-      this.injector.get(NotificationService).warn(messages.join(' '), 'Revisa la entrada');
+      this.injector.get(NotificationService).warn(messages.join(' '), this.t('stockEntry.msg.reviewEntry'));
     } catch {
       // Sin notificaciones disponibles; la entrada ya quedó registrada.
     }

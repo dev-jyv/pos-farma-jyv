@@ -792,6 +792,17 @@ describe('anulación con motivo y descarte con rastro (SPEC 62)', () => {
     expect(prisma.syncLog.rows[0].message).toContain('Ticket capturado dos veces');
   });
 
+  it('anular una venta ya descartada no repone el stock otra vez', async () => {
+    const creada = await ventaPendiente();
+    await discard(prisma, creada.id, { discardedBy: 'uid-admin', reason: 'Ticket capturado dos veces' });
+    const stockTrasDescartar = prisma.product.rows[0].totalStock;
+
+    await voidLocal(prisma, creada.id, 'uid-admin', 'Admin', 'Cliente se arrepintió');
+
+    expect(prisma.product.rows[0].totalStock).toBe(stockTrasDescartar);
+    expect(prisma.sale.rows[0].voidedAt).toBeNull();
+  });
+
   it('descartar una venta con remoteId se rechaza: ya está en el servidor', async () => {
     const creada = await ventaPendiente();
     await markSynced(prisma, creada.id, 'remote-1', 'V-1');

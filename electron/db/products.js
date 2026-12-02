@@ -172,9 +172,11 @@ async function getByBarcode(prisma, code) {
   if (!normalized) {
     return null;
   }
-  const row = await prisma.product.findFirst({
-    where: { isActive: true, OR: [{ barcode: normalized }, { sku: normalized }] },
-  });
+  // Código de barras primero y SKU después: con un `OR` sin orden, si el código
+  // de un producto es el SKU de otro, el escaneo podía cobrar el equivocado.
+  const row =
+    (await prisma.product.findFirst({ where: { isActive: true, barcode: normalized } })) ??
+    (await prisma.product.findFirst({ where: { isActive: true, sku: normalized } }));
   if (row) {
     return toProductDto(row);
   }

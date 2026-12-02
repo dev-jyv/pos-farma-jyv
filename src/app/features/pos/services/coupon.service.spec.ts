@@ -174,6 +174,11 @@ describe('CouponService.apply', () => {
     expect(service.maybeExhausted(coupon({ maxUses: null, usedCount: 900 }))).toBe(false);
   });
 
+  it('una fecha ilegible no deja el cupón como vigente', () => {
+    expect(service.windowIssue(coupon({ startsAt: 'no-es-fecha' }))?.code).toBe('inactive');
+    expect(service.windowIssue(coupon({ endsAt: 'tampoco' }))?.code).toBe('inactive');
+  });
+
   it('sin fecha explícita la vigencia usa la hora corregida: un reloj atrasado no aplica un cupón vencido (SPEC 65)', () => {
     // La caja va 1 h atrasada: para el servidor el cupón venció hace 30 min.
     const vence = coupon({ endsAt: new Date(Date.now() + 30 * 60_000).toISOString() });

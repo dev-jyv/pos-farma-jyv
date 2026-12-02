@@ -41,7 +41,15 @@ export const isSupportedRule = (rule: unknown): rule is PromotionRule => {
   }
   if (candidate['type'] === 'percent') {
     const percent = candidate['percent'];
-    return typeof percent === 'number' && Number.isFinite(percent) && isInt(candidate['minQty'], 1);
+    // Mismo rango que `percentRuleSchema` del backend (0 < % < 100): fuera de él
+    // la promo daría un descuento mayor al precio de lista.
+    return (
+      typeof percent === 'number' &&
+      Number.isFinite(percent) &&
+      percent > 0 &&
+      percent < 100 &&
+      isInt(candidate['minQty'], 1)
+    );
   }
   return false;
 };

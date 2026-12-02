@@ -363,6 +363,22 @@ describe('StockEntryService — autor y espera de las entradas (SPEC 54, SPEC 55
     now.mockRestore();
   });
 
+  it('un Retry-After desmedido se recorta al máximo de la tabla (10 min)', async () => {
+    const base = Date.parse('2026-11-06T10:00:00.000Z');
+    const now = vi.spyOn(Date, 'now').mockReturnValue(base);
+
+    const primero = await enviar();
+    await primero.responder(409, EN_CURSO, { 'Retry-After': '86400' });
+
+    now.mockReturnValue(base + 599_999);
+    expect((await enviar()).body).toBeNull();
+    now.mockReturnValue(base + 600_000);
+    const segundo = await enviar();
+    expect(segundo.body).not.toBeNull();
+    await segundo.responder(201, { data: { product: { id: 'p1' }, stock: 5 } });
+    now.mockRestore();
+  });
+
   it('ENTRY_AMBIGUOUS sigue siendo un bloqueo visible, sin espera', async () => {
     const { responder } = await enviar();
     await responder(409, {
