@@ -82,9 +82,12 @@ dice a qué hora vuelve a estar disponible.
 
 **No se puede vender sin turno abierto.** Al entrar a la pantalla de venta, si no hay turno el sistema abre solo la ventana **Abrir turno de caja**.
 
-1. Cuenta el efectivo con el que arrancas (el fondo).
-2. Escríbelo en **Monto inicial en caja**.
-3. Presiona **Abrir turno**.
+- **Si la caja ya tuvo un cierre** (lo normal), la ventana muestra **Fondo del cierre anterior**: es lo que dejó el turno anterior (más depósitos y menos retiros hechos entre turnos) y es el fondo de tu turno. No se puede cambiar; si el efectivo no coincide, la diferencia se cuenta al cerrar. Solo presiona **Abrir turno**.
+- **Si es el primer turno de esta caja**, cuenta el efectivo con el que arrancas, escríbelo en **Efectivo contado** y presiona **Abrir turno**.
+
+Si aparece "No se pudo leer el efectivo del último cierre.", presiona **Reintentar**; mientras no se lea, el turno no se abre.
+
+El fondo heredado sale de los cierres hechos **en este mismo equipo**. Si el turno anterior se cerró en otra caja, o la app se reinstaló, la caja se comporta como en su primer turno y hay que capturar el fondo.
 
 Esa ventana no se cierra con Esc ni haciendo clic afuera, a propósito: sin turno el resto de la caja no sirve.
 

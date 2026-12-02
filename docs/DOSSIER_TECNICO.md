@@ -605,7 +605,7 @@ sesión sigue iniciada y el turno puede retomarse el mismo día.
 
 `CashSessionService` sobre `/cash-sessions`: `current`, `POST /` (abrir con `openingAmount`), `GET :id/summary`, `POST :id/close` (`countedCashAmount`), `GET/POST :id/movements`.
 
-`CashSessionDialog` tiene tres modos derivados: `open` (sin sesión; no cerrable con Esc ni clic afuera — sin turno no se vende), `close` (resumen + captura del efectivo contado + diferencia en vivo), `result` (turno cerrado, imprimir corte). El efectivo esperado sale de `expectedCashAmount` del backend con fallback a `summary.cashInDrawer`; el contado se precarga con el esperado.
+`CashSessionDialog` tiene tres modos derivados: `open` (sin sesión; no cerrable con Esc ni clic afuera — sin turno no se vende; el fondo es el heredado del último cierre del equipo y no se edita, solo el primer turno lo captura), `close` (resumen + captura del efectivo contado + diferencia en vivo), `result` (turno cerrado, imprimir corte). El efectivo esperado sale de `expectedCashAmount` del backend con fallback a `summary.cashInDrawer`; el contado se precarga con el esperado.
 
 Movimientos de caja (`deposit` / `withdrawal` / `expense`, con monto y motivo obligatorios) se capturan desde dos pantallas propias, no desde la venta: **Gastos** (`/pos/gastos`, `pos:write`, `type` fijo en `expense`) y **Efectivo de farmacia** (`/pos/efectivo`, ver abajo).
 
