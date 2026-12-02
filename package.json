@@ -25,7 +25,8 @@
     "release:prepare": "node scripts/publicar-actualizacion.mjs",
     "deploy:prod": "firebase deploy --only hosting:updates --project prod",
     "release:mac": "npm run electron:dist:mac && npm run release:prepare && npm run deploy:prod",
-    "release:win": "npm run electron:dist:win && npm run release:prepare && npm run deploy:prod"
+    "release:win": "npm run electron:dist:win && npm run release:prepare && npm run deploy:prod",
+    "docs:pdf": "node scripts/docs-pdf.mjs"
   },
   "private": true,
   "packageManager": "npm@11.13.0",
