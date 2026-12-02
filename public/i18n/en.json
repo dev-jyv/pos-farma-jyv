@@ -571,6 +571,8 @@
     "prescriptionOptional": "Record prescription",
     "optionalParen": "(optional)",
     "doctor": "Doctor",
+    "registeredDoctor": "Registered doctor",
+    "otherDoctor": "Other doctor (type below)",
     "doctorPlaceholder": "Doctor's name",
     "doctorLicense": "Professional license",
     "doctorLicensePlaceholder": "7 or 8 digits",
