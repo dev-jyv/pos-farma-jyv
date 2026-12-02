@@ -104,6 +104,10 @@ FarmaJyV Venta: punto de venta (POS) de escritorio para FarmaJyV, construido con
 - Vigencia con el reloj corregido de `ClockSkewService` (SPEC 65; sin medición, el local); `usedCount ≥ maxUses` solo **avisa** ("puede estar agotado; el servidor lo revisará"): `/sales/bulk` nunca rechaza por el cupón, lo marca para revisión. El cupón se revalida al abrir el cobro (vencido o sin efecto → se quita y se avisa el total nuevo, hay que volver a pulsar F9), tras cada pull de cupones y en `Checkout.confirm` (salvo tarjeta ya aprobada) → `couponExpired`.
 - Se aplica solo en la pantalla de venta (el cobro muestra el chip pero no lo cambia: con el diálogo abierto el total no se mueve). Persiste en el ticket autoguardado y en ventas en espera como `couponCode`, y se vuelve a buscar al recuperarlos. Venta local: `Sale.couponJson` y `SaleItem.couponDiscount`; ticket "Cupón CODIGO −$x".
 
+### Receta: médico registrado
+
+- El panel "Receta médica" del cobro (`Checkout`) trae arriba un `p-select` "Médico registrado" con los doctores activos de `ServiceCatalogService.providers` (los `ServiceProvider` del panel, los mismos de las comisiones de servicios; se cargan al abrir la venta). Elegir uno llena nombre y cédula (`pickDoctor`); la ✕ ("Otro médico (capturar abajo)") los vacía para capturar a mano, y editar a mano nombre o cédula suelta la selección. Solo aparece si hay doctores; con más de 5 trae buscador por nombre/cédula. El payload (`prescription.doctorName`/`doctorLicense`) no cambia. Doctor sin cédula en el panel: hay que capturarla.
+
 ### Ventas atoradas: bloqueadores, healing y diagnóstico remoto
 
 - `electron/db/sale-blockers.js#diagnoseSale/blockersForPayload` devuelve los `PosBlocker` de una venta: turno local sin `remoteId`, producto local sin `remoteId` (error de `catalogPushError` → `pushError` → `Batch.pushError`) o producto **sin fila local** (`missingLocally`). Ids locales = uuid de Prisma; ids de Firestore = 20 alfanuméricos. Producto sin fila local con forma Firestore → se manda tal cual (`buildRemoteIdMap`, igual que el turno sin fila); con forma uuid → se bloquea **en el acto** (nunca va a aparecer).
