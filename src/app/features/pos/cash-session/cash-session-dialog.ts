@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +21,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { CashSession, CashSessionSummary, PaymentMethod } from '../../../shared/models';
 import { roundMoney } from '../../../shared/utils/money';
+import { CashOnHand } from '../../../core/electron/window.d';
 import { CashSessionService } from '../services/cash-session.service';
 import { SyncScheduler } from '../../../core/sync/sync-scheduler.service';
 import { TicketPrintService } from '../ticket/ticket-print.service';
@@ -39,7 +40,7 @@ const SYNC_BEFORE_CLOSE_TIMEOUT_MS = 20_000;
 @Component({
   selector: 'app-cash-session-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, FormsModule, TranslatePipe, ButtonModule, DialogModule, InputNumberModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, TranslatePipe, ButtonModule, DialogModule, InputNumberModule],
   templateUrl: './cash-session-dialog.html',
 })
 export class CashSessionDialog {
@@ -113,6 +114,8 @@ export class CashSessionDialog {
   readonly inheritedAmount = signal(0);
   /** Hay un corte previo en este equipo del cual sale el fondo. */
   readonly hasPreviousClose = signal(false);
+  /** De dónde sale el heredado (último corte y movimientos), para que el cajero lo pueda verificar. */
+  readonly cashOnHand = signal<CashOnHand | null>(null);
   /**
    * Hay fondo heredado: un cierre previo, o dinero que se metió o sacó del cajón
    * sin turno. Sin eso (primer turno de la caja) el fondo se captura a mano.
@@ -238,6 +241,7 @@ export class CashSessionDialog {
   private resetForOpening(): void {
     this.inheritedAmount.set(0);
     this.openingCounted.set(null);
+    this.cashOnHand.set(null);
     this.countedCashAmount.set(0);
     this.submitting.set(false);
     this.confirmingDifference.set(false);
@@ -273,6 +277,7 @@ export class CashSessionDialog {
         next: (detail) => {
           this.inheritedAmount.set(detail.amount);
           this.hasPreviousClose.set(detail.lastClosedAt !== null);
+          this.cashOnHand.set(detail);
           if (this.hasInherited()) {
             this.openingCounted.set(detail.amount);
           }

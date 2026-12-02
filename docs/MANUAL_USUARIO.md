@@ -82,7 +82,7 @@ dice a qué hora vuelve a estar disponible.
 
 **No se puede vender sin turno abierto.** Al entrar a la pantalla de venta, si no hay turno el sistema abre solo la ventana **Abrir turno de caja**.
 
-- **Si la caja ya tuvo un cierre** (lo normal), la ventana muestra **Fondo del cierre anterior**: es lo que dejó el turno anterior (más depósitos y menos retiros hechos entre turnos) y es el fondo de tu turno. No se puede cambiar; si el efectivo no coincide, la diferencia se cuenta al cerrar. Solo presiona **Abrir turno**.
+- **Si la caja ya tuvo un cierre** (lo normal), la ventana muestra **Fondo del cierre anterior**: es lo que dejó el turno anterior (más depósitos y menos retiros hechos entre turnos) y es el fondo de tu turno. Debajo se ve de dónde sale ("Contado en el último corte $700.00 (01/12 21:05) · movimientos desde entonces −$200.00"). No se puede cambiar; si el efectivo no coincide, avisa al administrador antes de vender. Solo presiona **Abrir turno**.
 - **Si es el primer turno de esta caja**, cuenta el efectivo con el que arrancas, escríbelo en **Efectivo contado** y presiona **Abrir turno**.
 
 Si aparece "No se pudo leer el efectivo del último cierre.", presiona **Reintentar**; mientras no se lea, el turno no se abre.
@@ -646,7 +646,7 @@ Con una ventana abierta, los atajos de la pantalla de venta **no** se disparan: 
 
 ## 20. Buenas prácticas de caja
 
-1. **Si al abrir el cajón no coincide con el fondo del cierre anterior, avisa al administrador.** El fondo no se puede cambiar al abrir; la diferencia aparecerá en tu corte.
+1. **Si al abrir el cajón no coincide con el fondo del cierre anterior, avisa al administrador antes de vender.** El fondo es lo que se contó al cerrar el turno anterior, así que un faltante de ese turno ya quedó en su corte. Una diferencia al abrir significa que el dinero se movió con la caja cerrada sin registrarse, y no se puede corregir al abrir: si no se aclara, aparecerá en tu corte.
 2. **Pide la receta cuando suena el aviso**, no al cobrar.
 3. **Escribe el efectivo contado real** al cerrar, no el esperado. Una diferencia registrada es información; una diferencia oculta es un problema.
 4. **No descartes ventas rechazadas por tu cuenta.** Ese dinero ya entró.

@@ -84,6 +84,21 @@
             —
           }
         </output>
+        @if (cashOnHand(); as detail) {
+          @if (detail.lastClosedAt; as closedAt) {
+            <div data-testid="inherited-breakdown" class="mt-1 text-xs text-slate-500">
+              {{ 'cashBox.countedAtLastClose' | translate }}
+              ${{ detail.countedAtLastClose ?? 0 | number: '1.2-2' }}
+              ({{ closedAt | date: 'dd/MM HH:mm' }})
+              ·
+              {{ 'cashBox.sinceLastClose' | translate }}
+              {{ detail.movementsSinceClose >= 0 ? '+' : '−' }}${{
+                (detail.movementsSinceClose < 0 ? -detail.movementsSinceClose : detail.movementsSinceClose)
+                  | number: '1.2-2'
+              }}
+            </div>
+          }
+        }
       </div>
     }
     @if (cashOnHandError()) {

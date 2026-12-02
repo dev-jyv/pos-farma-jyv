@@ -261,6 +261,16 @@ describe('CashSessionDialog (local-first)', () => {
         expect(component.openingCounted()).toBe(780);
       });
 
+      it('desglosa de dónde sale: contado en el último corte y movimientos posteriores', async () => {
+        cashOnHand = () =>
+          of({ amount: 600, lastClosedAt: new Date(), countedAtLastClose: 800, movementsSinceClose: -200 });
+        await build(null);
+
+        const desglose = host().querySelector('[data-testid="inherited-breakdown"]')?.textContent ?? '';
+        expect(desglose).toContain('800.00');
+        expect(desglose).toContain('−$200.00');
+      });
+
       it('abre directo con el heredado como fondo', async () => {
         cashOnHand = () => of(detalle(780));
         await build(null);
