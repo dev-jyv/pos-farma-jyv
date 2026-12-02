@@ -1835,6 +1835,22 @@ describe('Sale', () => {
         expect(saleServiceMock.findByIdempotencyKey).not.toHaveBeenCalled();
       });
 
+      it('un borrador con descuento manual arriba del 20 % se recorta al restaurar', async () => {
+        // Guardado con otro rol (antes admin): 60 de 100 rebasa el tope del cajero.
+        localStorage.setItem(
+          'pos.current-cart.u1',
+          JSON.stringify({
+            lines: [{ kind: 'product', product: product(), quantity: 2, discountAmount: 60 }],
+            manualDiscounts: { 'product:p1': 60 },
+            savedAt: new Date().toISOString(),
+          }),
+        );
+        await build();
+        await fixture.whenStable();
+
+        expect(component.cart()[0].discountAmount).toBe(20);
+      });
+
       it('el borrador guarda la llave del cobro abierto y la olvida con el ticket', () => {
         component.addToCart(product(), 1);
         component.chargeKey.set('llave-abierta');

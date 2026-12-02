@@ -353,13 +353,14 @@ async function voidLocal(prisma, localId, voidedBy, voidedByLabel, reason) {
    */
   return prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({ where: { id: localId }, include: { items: true } });
-    if (!sale || sale.voidedAt) {
+    // Descartada ya repuso su stock (`discard`): anularla lo repondría otra vez.
+    if (!sale || sale.voidedAt || sale.discardedAt) {
       return sale ? toSaleDto(sale) : null;
     }
 
     const voidedAt = new Date();
     const claimed = await tx.sale.updateMany({
-      where: { id: localId, voidedAt: null },
+      where: { id: localId, voidedAt: null, discardedAt: null },
       data: {
         voidedAt,
         voidedBy,

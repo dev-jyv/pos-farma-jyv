@@ -118,13 +118,20 @@ export class CouponService {
     if (!coupon.isActive) {
       return { code: 'inactive', message: this.translate.instant('sale.coupon.issue.inactive', { code: coupon.code }) };
     }
-    if (Date.parse(coupon.startsAt) > now.getTime()) {
+    // Fechas ilegibles cierran en vez de abrir: `NaN` no es mayor ni menor que
+    // nada, y el cupón pasaba como vigente.
+    const startsAt = Date.parse(coupon.startsAt);
+    const endsAt = coupon.endsAt ? Date.parse(coupon.endsAt) : null;
+    if (Number.isNaN(startsAt) || (endsAt !== null && Number.isNaN(endsAt))) {
+      return { code: 'inactive', message: this.translate.instant('sale.coupon.issue.inactive', { code: coupon.code }) };
+    }
+    if (startsAt > now.getTime()) {
       return {
         code: 'not_started',
         message: this.translate.instant('sale.coupon.issue.notStarted', { code: coupon.code, date: shortDate(coupon.startsAt) }),
       };
     }
-    if (coupon.endsAt && Date.parse(coupon.endsAt) < now.getTime()) {
+    if (endsAt !== null && endsAt < now.getTime()) {
       return { code: 'expired', message: this.translate.instant('sale.coupon.issue.expired', { code: coupon.code }) };
     }
     return null;

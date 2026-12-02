@@ -2030,6 +2030,11 @@ export class Sale {
     }
     this.manualDiscounts.set(stored.manualDiscounts);
     this.setCart(stored.lines);
+    // Como en `resumeHeldSale`: el borrador pudo guardarse con otro rol (antes
+    // admin) o con otra promo; se recorta al 20 % antes de cobrar.
+    for (const line of stored.lines) {
+      this.recortarDescuentoAlTope(lineKey(line));
+    }
     this.refreshStaleProducts();
     void this.restoreCoupon(stored.couponCode);
     this.notifications.success(

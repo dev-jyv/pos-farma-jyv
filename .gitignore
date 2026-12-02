@@ -66,3 +66,9 @@ electron/prisma/*.sqlite-journal
 
 # QA local (manifiesto de datos de prueba, informes, evidencias)
 qa/
+
+# Logs de la CLI de Firebase y variables locales
+firebase-debug.log
+*-debug.log
+.env
+.env.*

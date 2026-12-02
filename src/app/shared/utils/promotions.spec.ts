@@ -59,6 +59,9 @@ describe('shared/utils/promotions', () => {
       { type: 'tiered', tiers: [{ quantity: 2 }] },
       { type: 'nxm', buy: 'dos', pay: 1 },
       { type: 'percent', percent: 10 },
+      // Fuera del rango del backend (0 < % < 100): daría más que el precio.
+      { type: 'percent', percent: 150, minQty: 1 },
+      { type: 'percent', percent: 100, minQty: 1 },
       null,
     ] as unknown as PromotionRule[];
     for (const rule of raras) {

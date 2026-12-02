@@ -369,7 +369,10 @@ flushQueueAsync(): Promise<void> {
     const tabla = ENTRY_IN_PROGRESS_BACKOFF_MS[Math.min(attempts, ENTRY_IN_PROGRESS_BACKOFF_MS.length) - 1];
     const retryAfter =
       error instanceof HttpErrorResponse ? Number(error.headers?.get('Retry-After')) : Number.NaN;
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : tabla;
+    // Con tope en el máximo de la tabla: un header desmedido no congela la entrada.
+    const maxDelay = ENTRY_IN_PROGRESS_BACKOFF_MS[ENTRY_IN_PROGRESS_BACKOFF_MS.length - 1];
+    const delay =
+      Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, maxDelay) : tabla;
     this.inProgressBackoff.set(id, { attempts, until: Date.now() + delay });
   }
 

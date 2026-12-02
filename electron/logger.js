@@ -32,7 +32,10 @@ function createLogger(dir, now = () => new Date()) {
     try {
       ensureDir();
       const date = now();
-      const line = JSON.stringify({ ts: date.toISOString(), level, event, ...scrub(data) });
+      // `ts`/`level`/`event` se reasignan al final para que los datos del renderer
+      // (`log:write`) no los pisen; el orden de las llaves queda igual.
+      const head = { ts: date.toISOString(), level, event };
+      const line = JSON.stringify(Object.assign({ ...head }, scrub(data), head));
       fs.appendFileSync(fileFor(date), `${line}\n`);
     } catch {
       /* el log nunca rompe la operación */

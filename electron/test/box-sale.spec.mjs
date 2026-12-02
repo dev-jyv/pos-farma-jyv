@@ -85,6 +85,16 @@ describe('escaneo del código de la caja', () => {
     expect(producto.saleUnit).toBeUndefined();
   });
 
+  it('el código de barras gana aunque otro producto tenga ese texto como SKU', async () => {
+    await productos.upsertMany(prisma, [
+      remoto({ id: 'r-otro', sku: '7501000000011', barcode: '7509999999999', name: 'Otro producto' }),
+    ]);
+
+    const producto = await productos.getByBarcode(prisma, '7501000000011');
+
+    expect(producto.name).toBe('Amoxicilina 500 mg');
+  });
+
   it('si el producto ya no se vende por caja, su código no lo agrega como caja', async () => {
     await productos.upsertMany(prisma, [remoto({ boxQuantity: null, boxPrice: null })]);
 
