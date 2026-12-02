@@ -848,12 +848,9 @@
     "settlingStale": "Cerrando el turno anterior…",
     "settlingStaleHint": "Se están enviando los movimientos y las ventas del turno que quedó abierto, y después su cierre. No cierres esta ventana.",
     "inheritedFloat": "Fondo del cierre anterior",
-    "inheritedFloatHint": "Es lo que dejó el turno anterior. Cuenta el efectivo del cajón y captúralo.",
+    "inheritedFloatHint": "Es lo que dejó el turno anterior y es el fondo de este turno. Las diferencias se cuentan al cerrar.",
     "openingCounted": "Efectivo contado",
     "openingCountedNoClose": "Este equipo no tiene cierres previos: captura el efectivo con el que abres.",
-    "openingDifference": "Diferencia contra el cierre anterior",
-    "openingNote": "Nota de la diferencia",
-    "openingNoteHint": "El contado no coincide con lo que dejó el turno anterior. Explica la diferencia: quedará registrada y no se cargará a tu corte.",
     "clockBlockedOpen": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de abrir el turno (hora del servidor: {{serverTime}}).",
     "clockBlockedClose": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de cerrar el turno (hora del servidor: {{serverTime}})."
   },
