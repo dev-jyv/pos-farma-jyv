@@ -94,11 +94,12 @@ describe('paridad entre idiomas', () => {
 
 describe('llaves y código', () => {
   /**
-   * Llaves que el código arma en tiempo de ejecución (`'payment.' + method`).
-   * No aparecen literales en la fuente y por eso se declaran aquí a mano: si se
-   * quitara este listado, la prueba de huérfanas las señalaría en falso.
+   * Llaves que el código arma en tiempo de ejecución (`'payment.' + method`,
+   * `sync.blocked.<clave>.title` en `sync-diagnosis.ts`). No aparecen literales
+   * en la fuente y por eso se declaran aquí a mano: si se quitara este listado,
+   * la prueba de huérfanas las señalaría en falso.
    */
-  const PREFIJOS_DINAMICOS = ['payment.', 'history.movement.', 'directCharge.status.'];
+  const PREFIJOS_DINAMICOS = ['payment.', 'history.movement.', 'directCharge.status.', 'sync.blocked.'];
 
   it('no hay llaves definidas que nadie use', () => {
     const huerfanas = [...es.keys()].filter(
