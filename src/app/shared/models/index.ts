@@ -564,6 +564,10 @@ export interface SalePrescription {
   doctorName: string;
   doctorLicense: string;
   folio?: string;
+  /** Doctor registrado (`ServiceProvider.id`) elegido de la lista. */
+  providerId?: string;
+  /** El cliente surtió la receta completa: el backend acredita la comisión al doctor. */
+  complete?: boolean;
 }
 
 export interface SaleBilling {

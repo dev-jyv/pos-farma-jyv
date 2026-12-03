@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../environments/environment';
@@ -386,6 +386,31 @@ describe('Checkout', () => {
       expect(component.selectedDoctorId()).toBeNull();
       expect(component.doctorName()).toBe('');
       expect(component.doctorLicense()).toBe('');
+    });
+
+    it('receta completa con doctor de la lista manda providerId y complete; a mano, ninguno', () => {
+      TestBed.inject(ServiceCatalogService).providers.set([
+        { id: 'd1', name: 'Dra. Ana Ruiz', license: '1234567' },
+      ]);
+      const sales = TestBed.inject(SaleService);
+      vi.spyOn(sales, 'create').mockReturnValue(NEVER);
+      const buildPayload = vi.mocked(sales.buildPayload);
+      buildPayload.mockReturnValue({} as never);
+      const enviada = () => buildPayload.mock.calls.at(-1)![6]!.prescription;
+      component.prescriptionFolio.set('F-001');
+      component.prescriptionRetained.set(true);
+
+      component.pickDoctor('d1');
+      component.prescriptionComplete.set(true);
+      component.confirm();
+      expect(enviada()).toMatchObject({ providerId: 'd1', complete: true });
+
+      // Capturar el médico a mano suelta la lista: no hay a quién acreditar.
+      component.submitting.set(false);
+      component.selectedDoctorId.set(null);
+      component.confirm();
+      expect(enviada()).not.toHaveProperty('providerId');
+      expect(enviada()).not.toHaveProperty('complete');
     });
   });
 

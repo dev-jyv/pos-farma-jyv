@@ -911,6 +911,7 @@
     "required": "Obligatorio",
     "optional": "Opcional",
     "retentionConfirm": "Confirmo que la receta se retuvo en la farmacia (grupos I a III).",
+    "prescriptionComplete": "Receta completa: el cliente surtió todo lo recetado (comisión para el médico).",
     "customerTitle": "Cliente y facturación",
     "generalPublic": "Público general",
     "toInvoice": "por facturar",

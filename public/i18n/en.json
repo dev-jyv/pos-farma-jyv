@@ -577,6 +577,7 @@
     "required": "Required",
     "optional": "Optional",
     "retentionConfirm": "I confirm the prescription was kept at the pharmacy (groups I to III).",
+    "prescriptionComplete": "Complete prescription: the customer filled everything prescribed (commission for the doctor).",
     "customerTitle": "Customer and invoicing",
     "generalPublic": "General public",
     "toInvoice": "to invoice",
