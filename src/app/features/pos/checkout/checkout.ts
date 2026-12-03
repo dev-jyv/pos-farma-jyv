@@ -241,6 +241,11 @@ export class Checkout {
   );
   /** `null` = otro médico, capturado a mano. */
   readonly selectedDoctorId = signal<string | null>(null);
+  /**
+   * El cliente surtió toda la receta: genera comisión al doctor registrado (la
+   * tasa y el monto los decide el backend). Sin doctor de la lista no aplica.
+   */
+  readonly prescriptionComplete = signal(false);
   readonly prescriptionFolio = signal('');
   /** Confirmación física: la receta se quedó en la farmacia (grupos I a III). */
   readonly prescriptionRetained = signal(false);
@@ -894,6 +899,7 @@ export class Checkout {
               doctorName: this.doctorName().trim(),
               doctorLicense: this.doctorLicense().trim(),
               folio: this.prescriptionFolio().trim() || undefined,
+              ...this.prescriptionDoctorRef(),
             }
           : null,
         // Solo se manda cuando el grupo lo exige: es la constancia de que la receta
@@ -984,6 +990,7 @@ export class Checkout {
     this.cardPolling.set(false);
     this.devicesError.set(null);
     this.selectedDoctorId.set(null);
+    this.prescriptionComplete.set(false);
     this.doctorName.set('');
     this.doctorLicense.set('');
     this.prescriptionFolio.set('');
@@ -1002,6 +1009,15 @@ export class Checkout {
   }
 
   /** Elegir un doctor registrado llena sus datos; quitarlo deja los campos vacíos para otro médico. */
+  /** Doctor de la lista y receta completa; nada si el médico se capturó a mano. */
+  private prescriptionDoctorRef(): { providerId?: string; complete?: boolean } {
+    const providerId = this.selectedDoctorId();
+    if (!providerId) {
+      return {};
+    }
+    return { providerId, ...(this.prescriptionComplete() ? { complete: true } : {}) };
+  }
+
   pickDoctor(id: string | null): void {
     const provider = this.doctorOptions().find((option) => option.id === id) ?? null;
     this.selectedDoctorId.set(provider?.id ?? null);

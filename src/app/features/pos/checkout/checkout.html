@@ -464,6 +464,20 @@
               </div>
             </div>
 
+            @if (selectedDoctorId()) {
+              <label class="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                <p-checkbox
+                  [ngModel]="prescriptionComplete()"
+                  (ngModelChange)="prescriptionComplete.set($event === true)"
+                  [binary]="true"
+                  inputId="prescriptionComplete"
+                />
+                <span class="text-xs font-medium leading-snug text-slate-700">
+                  {{ 'checkout.prescriptionComplete' | translate }}
+                </span>
+              </label>
+            }
+
             @if (needsRetention()) {
               <label
                 class="flex items-start gap-2 rounded-lg px-3 py-2"
