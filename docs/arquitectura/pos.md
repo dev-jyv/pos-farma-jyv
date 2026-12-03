@@ -278,7 +278,7 @@ catálogo (§4). El push al backend (`POST /cash-sessions`, `POST /…/close`) o
 
 | Modo | Condición | Qué hace |
 | --- | --- | --- |
-| `open` | no hay sesión | captura `openingAmount` y escribe local vía `openLocal()` — sin red |
+| `open` | no hay sesión | lee el fondo heredado (`getCashOnHand`); con heredado lo usa como fondo sin editar (`openingCounted` = `inheritedFloat`, sin nota), solo el primer turno del equipo lo captura; escribe local vía `openLocal()` — sin red |
 | `close` | hay sesión abierta | `liveSummary()` trae el efectivo esperado **en vivo** (fondo + acumulado del turno) y precarga el campo contado con ese valor |
 | `result` | ya se cerró en este diálogo | muestra el corte y permite imprimirlo, con leyenda de ajuste pendiente si aplica |
 

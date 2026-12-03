@@ -514,12 +514,9 @@
     "settlingStale": "Closing the previous shift…",
     "settlingStaleHint": "Sending the movements and sales of the shift left open, then its closing. Do not close this window.",
     "inheritedFloat": "Float from the previous close",
-    "inheritedFloatHint": "This is what the previous shift left. Count the cash in the drawer and enter it.",
+    "inheritedFloatHint": "This is what the previous shift left and it is this shift's float. Differences are counted at close.",
     "openingCounted": "Counted cash",
     "openingCountedNoClose": "This device has no previous closes: enter the cash you are opening with.",
-    "openingDifference": "Difference against the previous close",
-    "openingNote": "Note about the difference",
-    "openingNoteHint": "The count does not match what the previous shift left. Explain the difference: it will be recorded and not charged to your cut.",
     "clockBlockedOpen": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before opening the shift (server time: {{serverTime}}).",
     "clockBlockedClose": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before closing the shift (server time: {{serverTime}})."
   },

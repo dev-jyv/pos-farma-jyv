@@ -18,6 +18,7 @@ FarmaJyV Venta: punto de venta (POS) de escritorio para FarmaJyV, construido con
 - `npm test` / `ng test` — Vitest sobre `src/` (Angular)
 - `npm run test:electron` — Vitest sobre `electron/test/**` (proceso principal: `electron/db/*.js` contra un Prisma falso en memoria; el builder de Angular no mira esa carpeta)
 - `npm run test:all` — ambas suites
+- `npm run docs:pdf` — regenera `docs/MANUAL_USUARIO.pdf` y `docs/DOSSIER_TECNICO.pdf` desde su `.md` con Chrome headless (marked + mermaid de jsDelivr: necesita red; `CHROME_PATH` para otra ruta). Correrlo tras editar esos `.md`.
 - `npm run check:promo-engine` — compara el sha256 de los casos dorados con los repos hermanos: `promotions-engine.cases.json` contra `../backend-farma-jyv` y `../farma-jyv-admin`, y `coupons-engine.cases.json` (SPEC 47) contra el backend (el admin solo si trae copia). Un repo hermano ausente se avisa y no falla; uno presente sin la copia obligatoria sí falla. El JSON no se edita en un solo repo: si cambia el motor, se regenera en todos.
 
 ## Arquitectura
@@ -71,9 +72,10 @@ FarmaJyV Venta: punto de venta (POS) de escritorio para FarmaJyV, construido con
 
 ### Arqueo del fondo heredado (SPEC 63)
 
-- **Abrir turno pide contar.** `CashSessionDialog` muestra "Fondo del cierre anterior" (`getCashOnHand`, solo referencia) y "Efectivo contado" **vacío y obligatorio** (`openingCounted`); sin contado el botón no se habilita. Si difiere ≥ 1 centavo pide nota (3–200). Sin cierre previo ni movimientos entre turnos no hay heredado: se captura el fondo sin diferencia ni nota.
-- **El fondo del turno es lo contado.** `cash-sessions.js#createLocal` acepta `openingCounted`/`inheritedFloat`/`openingNote`, pone `openingAmount = openingCounted` (el Z parte de ahí) y guarda `openingDifference = contado − heredado`; con diferencia y sin nota lanza. Sin `openingCounted` abre como antes. Migración `20261106120000_cash_session_opening_count`.
-- **Push.** `openingBody` arma `POST /cash-sessions` `{ openingAmount, openingCounted?, inheritedFloat?, openingNote? }`; un turno en cola de antes (sin `openingCounted`) sube solo con `openingAmount`.
+- **El fondo heredado no se edita.** `CashSessionDialog` lee `getCashOnHand` (`countedCashAmount` del último cierre local + depósitos − retiros con `cashSessionId: null` después de ese cierre). Con heredado (`hasInherited()`: cierre previo o movimientos entre turnos) muestra "Fondo del cierre anterior" como solo lectura y ese es el fondo del turno: sin contado, sin diferencia y sin nota de apertura; las diferencias se arquean al cerrar. Debajo desglosa lo contado en el último corte (con fecha) y el neto de movimientos posteriores, como la pantalla de caja. Solo el primer turno de la caja (sin heredado) captura "Efectivo contado". Si la lectura falla no se abre (botón reintentar). Esto reemplaza el "Abrir turno pide contar" original de SPEC 63.
+- **Límite: el heredado es local del equipo.** Si el cierre anterior fue en otra caja o la app se reinstaló, no hay cierre en este equipo y el turno se abre como primero (captura a mano).
+- **Lado local.** La UI manda `openingCounted` = `inheritedFloat` = heredado y nunca `openingNote`, así que `openingDifference` queda 0. `cash-sessions.js#createLocal` sigue aceptando `openingCounted`/`inheritedFloat`/`openingNote` (turnos en cola de antes) y pone `openingAmount = openingCounted` (el Z parte de ahí); con diferencia y sin nota lanza. Sin `openingCounted` abre como antes. Migración `20261106120000_cash_session_opening_count`.
+- **Push.** `openingBody` arma `POST /cash-sessions` `{ openingAmount, openingCounted?, inheritedFloat?, openingNote? }` (`openingNote` solo llega de turnos en cola viejos); un turno en cola de antes (sin `openingCounted`) sube solo con `openingAmount`.
 - **Autocierre = revisión.** `closeLocal` con `autoClosedByExpiry` pone `needsReview` (la migración marca los autocierres viejos); el DTO expone también `autoClosed`. La auditoría de cortes tiene el filtro "Autocerrados": manda `needsReview=true` y, si el backend no filtró, filtra la página aquí (sin `meta`). Muestra `openingDifference` y `followingOpeningDifference` (la pone el backend en el turno anterior).
 
 ### Reloj de la caja validado (SPEC 65)

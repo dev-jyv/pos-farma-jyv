@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +21,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { CashSession, CashSessionSummary, PaymentMethod } from '../../../shared/models';
 import { roundMoney } from '../../../shared/utils/money';
+import { CashOnHand } from '../../../core/electron/window.d';
 import { CashSessionService } from '../services/cash-session.service';
 import { SyncScheduler } from '../../../core/sync/sync-scheduler.service';
 import { TicketPrintService } from '../ticket/ticket-print.service';
@@ -35,14 +36,11 @@ import { ClockSkewService } from '../../../core/time/clock-skew.service';
  */
 /** Máximo que el corte espera a sincronizar antes de mostrarse con lo que haya. */
 const SYNC_BEFORE_CLOSE_TIMEOUT_MS = 20_000;
-/** Nota del arqueo de apertura: lo mínimo para que diga algo, y un tope (SPEC 63). */
-export const OPENING_NOTE_MIN_LENGTH = 3;
-export const OPENING_NOTE_MAX_LENGTH = 200;
 
 @Component({
   selector: 'app-cash-session-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, FormsModule, TranslatePipe, ButtonModule, DialogModule, InputNumberModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, TranslatePipe, ButtonModule, DialogModule, InputNumberModule],
   templateUrl: './cash-session-dialog.html',
 })
 export class CashSessionDialog {
@@ -110,53 +108,36 @@ export class CashSessionDialog {
     () => !this.syncing() && (this.mode() !== 'open' || this.dismissible()),
   );
   /**
-   * Fondo que dejó el cierre anterior (más los movimientos entre turnos). Ya no
-   * es el fondo del turno: es la **referencia** contra la que se compara lo que
-   * el cajero cuenta (SPEC 63).
+   * Fondo que dejó el cierre anterior (más los movimientos entre turnos). Es el
+   * fondo del turno nuevo y no se edita: las diferencias se arquean al cerrar.
    */
   readonly inheritedAmount = signal(0);
   /** Hay un corte previo en este equipo del cual sale el fondo. */
   readonly hasPreviousClose = signal(false);
+  /** De dónde sale el heredado (último corte y movimientos), para que el cajero lo pueda verificar. */
+  readonly cashOnHand = signal<CashOnHand | null>(null);
   /**
-   * Hay fondo heredado contra el cual comparar: un cierre previo, o dinero que
-   * se metió o sacó del cajón sin turno. Sin eso (primer turno de la caja) se
-   * captura el fondo y no hay diferencia que explicar.
+   * Hay fondo heredado: un cierre previo, o dinero que se metió o sacó del cajón
+   * sin turno. Sin eso (primer turno de la caja) el fondo se captura a mano.
    */
   readonly hasInherited = computed(() => this.hasPreviousClose() || this.inheritedAmount() !== 0);
   readonly cashOnHandLoading = signal(false);
   readonly cashOnHandError = signal(false);
   /**
-   * Efectivo que el cajero contó al abrir. Arranca **vacío** a propósito: con el
-   * heredado precargado, abrir sin contar era un clic, y el faltante del turno
-   * anterior acababa en el Z de quien abría (SPEC 63).
+   * Fondo con el que abre el turno: el heredado (fijo) o, en el primer turno de
+   * la caja, lo que el cajero captura. Arranca vacío hasta leer el heredado.
    */
   readonly openingCounted = signal<number | null>(null);
-  readonly openingNote = signal('');
-  readonly openingNoteMaxLength = OPENING_NOTE_MAX_LENGTH;
-  /** Contado − heredado; 0 sin heredado o sin contado. */
-  readonly openingDifference = computed(() => {
-    const counted = this.openingCounted();
-    if (counted === null || !this.hasInherited()) {
-      return 0;
-    }
-    return roundMoney(counted - this.inheritedAmount());
-  });
-  /** Mismo umbral que el corte: debajo de un centavo no es diferencia. */
-  readonly needsOpeningNote = computed(() => Math.abs(this.openingDifference()) >= 0.01);
-  readonly openingNoteValid = computed(
-    () => this.openingNote().trim().length >= OPENING_NOTE_MIN_LENGTH,
-  );
   /**
-   * Sin el heredado leído no hay contra qué comparar; sin el contado no hay
-   * fondo que asentar; con diferencia, sin nota no hay registro de ella.
+   * Sin el heredado leído no se sabe si el fondo es fijo o se captura; sin
+   * fondo no hay qué asentar.
    */
   readonly canOpen = computed(
     () =>
       !this.clockBlocked() &&
       !this.cashOnHandLoading() &&
       !this.cashOnHandError() &&
-      this.openingCounted() !== null &&
-      (!this.needsOpeningNote() || this.openingNoteValid()),
+      this.openingCounted() !== null,
   );
   /**
    * Se precarga con el efectivo esperado, pero el cajero puede cerrar tal cual
@@ -260,7 +241,7 @@ export class CashSessionDialog {
   private resetForOpening(): void {
     this.inheritedAmount.set(0);
     this.openingCounted.set(null);
-    this.openingNote.set('');
+    this.cashOnHand.set(null);
     this.countedCashAmount.set(0);
     this.submitting.set(false);
     this.confirmingDifference.set(false);
@@ -282,10 +263,9 @@ export class CashSessionDialog {
 
   /**
    * El fondo heredado es el efectivo con el que cerró el turno anterior
-   * (ajustado por lo que se metió o sacó entre turnos). Se muestra como
-   * referencia; el fondo del turno es lo que el cajero **cuenta** (SPEC 63). Si
-   * la lectura falla no se abre: sin heredado no hay contra qué comparar y la
-   * diferencia del turno anterior volvería a perderse.
+   * (ajustado por lo que se metió o sacó entre turnos) y queda como fondo del
+   * turno, sin editar. Si la lectura falla no se abre: abrir en $0 escondería
+   * el efectivo que sí está en el cajón.
    */
   loadCashOnHand(): void {
     this.cashOnHandLoading.set(true);
@@ -297,6 +277,10 @@ export class CashSessionDialog {
         next: (detail) => {
           this.inheritedAmount.set(detail.amount);
           this.hasPreviousClose.set(detail.lastClosedAt !== null);
+          this.cashOnHand.set(detail);
+          if (this.hasInherited()) {
+            this.openingCounted.set(detail.amount);
+          }
         },
         error: () => this.cashOnHandError.set(true),
       });
@@ -315,8 +299,6 @@ export class CashSessionDialog {
       .openLocal(user.uid, this.authService.profile()?.email ?? undefined, counted, {
         counted: true,
         inheritedFloat: this.hasInherited() ? this.inheritedAmount() : null,
-        // Contado igual a lo heredado: sin nota (SPEC 63).
-        openingNote: this.needsOpeningNote() ? this.openingNote().trim() : null,
       })
       .subscribe({
         next: () => {
@@ -332,10 +314,6 @@ export class CashSessionDialog {
 
   setOpeningCounted(value: number | null): void {
     this.openingCounted.set(value ?? null);
-  }
-
-  onOpeningNoteInput(event: Event): void {
-    this.openingNote.set((event.target as HTMLTextAreaElement).value);
   }
 
   /**

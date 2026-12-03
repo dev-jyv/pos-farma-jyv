@@ -248,117 +248,69 @@ describe('CashSessionDialog (local-first)', () => {
     });
 
     /**
-     * SPEC 63: el fondo heredado es la referencia; el fondo del turno es lo que
-     * el cajero cuenta. Si no coincide, explica la diferencia y queda registrada
-     * en vez de cargarse a su corte.
+     * Con cierre previo el fondo del turno es el heredado y no se edita: las
+     * diferencias se arquean al cerrar, no al abrir.
      */
-    describe('arqueo del fondo heredado', () => {
-      it('muestra el fondo del cierre anterior como referencia y pide el contado vacío', async () => {
+    describe('fondo heredado fijo', () => {
+      it('muestra el fondo del cierre anterior, sin campo para editarlo', async () => {
         cashOnHand = () => of(detalle(780));
         await build(null);
 
         expect(host().querySelector('#inheritedFloat')?.textContent).toContain('780.00');
-        const campo = host().querySelector<HTMLInputElement>('#openingCounted');
-        expect(campo).not.toBeNull();
-        expect(campo!.value).toBe('');
-        expect(host().querySelector('label[for="openingCounted"]')?.textContent).toContain(
-          'Efectivo contado',
-        );
+        expect(host().querySelector('#openingCounted')).toBeNull();
+        expect(component.openingCounted()).toBe(780);
       });
 
-      it('sin capturar el contado el botón no se habilita', async () => {
+      it('desglosa de dónde sale: contado en el último corte y movimientos posteriores', async () => {
+        cashOnHand = () =>
+          of({ amount: 600, lastClosedAt: new Date(), countedAtLastClose: 800, movementsSinceClose: -200 });
+        await build(null);
+
+        const desglose = host().querySelector('[data-testid="inherited-breakdown"]')?.textContent ?? '';
+        expect(desglose).toContain('800.00');
+        expect(desglose).toContain('−$200.00');
+      });
+
+      it('abre directo con el heredado como fondo', async () => {
         cashOnHand = () => of(detalle(780));
         await build(null);
 
-        expect(component.canOpen()).toBe(false);
-        expect(boton('cut-open')!.disabled).toBe(true);
-        component.confirmOpen();
-        expect(openLocal).not.toHaveBeenCalled();
-      });
-
-      it('contado igual a lo heredado: abre sin nota y con el contado como fondo', async () => {
-        cashOnHand = () => of(detalle(780));
-        await build(null);
-
-        component.setOpeningCounted(780);
-        fixture.detectChanges();
-
-        expect(component.needsOpeningNote()).toBe(false);
-        expect(host().querySelector('[data-testid="cut-open-note"]')).toBeNull();
         expect(boton('cut-open')!.disabled).toBe(false);
         boton('cut-open')!.click();
         expect(openLocal).toHaveBeenCalledWith('u1', 'cajero@test.com', 780, {
           counted: true,
           inheritedFloat: 780,
-          openingNote: null,
         });
       });
 
-      it('si difiere pide nota: sin ella no abre, con ella manda contado, heredado y nota', async () => {
-        cashOnHand = () => of(detalle(780));
-        await build(null);
-
-        component.setOpeningCounted(700);
-        fixture.detectChanges();
-
-        expect(component.openingDifference()).toBe(-80);
-        expect(host().querySelector('[data-testid="cut-open-difference"]')?.textContent).toContain(
-          '-80.00',
-        );
-        expect(host().querySelector('[data-testid="cut-open-note"]')).not.toBeNull();
-        expect(boton('cut-open')!.disabled).toBe(true);
-        component.confirmOpen();
-        expect(openLocal).not.toHaveBeenCalled();
-
-        const nota = host().querySelector<HTMLTextAreaElement>('[data-testid="cut-open-note"]')!;
-        nota.value = 'Faltan 80 del turno de la noche';
-        nota.dispatchEvent(new Event('input'));
-        fixture.detectChanges();
-
-        expect(boton('cut-open')!.disabled).toBe(false);
-        boton('cut-open')!.click();
-        expect(openLocal).toHaveBeenCalledWith('u1', 'cajero@test.com', 700, {
-          counted: true,
-          inheritedFloat: 780,
-          openingNote: 'Faltan 80 del turno de la noche',
-        });
-      });
-
-      it('primer turno de la caja: sin heredado se captura el fondo, sin diferencia ni nota', async () => {
+      it('primer turno de la caja: sin heredado se captura el fondo', async () => {
         cashOnHand = () => of(detalle(0, null));
         await build(null);
 
-        expect(component.hasPreviousClose()).toBe(false);
         expect(component.hasInherited()).toBe(false);
         expect(host().querySelector('#inheritedFloat')).toBeNull();
+        expect(host().querySelector('#openingCounted')).not.toBeNull();
+        expect(component.canOpen()).toBe(false);
 
         component.setOpeningCounted(300);
-        expect(component.needsOpeningNote()).toBe(false);
         component.confirmOpen();
         expect(openLocal).toHaveBeenCalledWith('u1', 'cajero@test.com', 300, {
           counted: true,
           inheritedFloat: null,
-          openingNote: null,
         });
       });
 
-      /**
-       * El saldo heredado queda en rojo si se retiró más efectivo del que había.
-       * Se muestra tal cual y la diferencia contra lo contado lo refleja.
-       */
-      it('un heredado en rojo se compara tal cual, no se recorta a cero', async () => {
+      /** El saldo heredado queda en rojo si se retiró más efectivo del que había: se abre tal cual. */
+      it('un heredado en rojo se toma tal cual, no se recorta a cero', async () => {
         cashOnHand = () => of(detalle(-150));
         await build(null);
 
-        component.setOpeningCounted(0);
-        expect(component.openingDifference()).toBe(150);
-        expect(component.needsOpeningNote()).toBe(true);
+        expect(component.openingCounted()).toBe(-150);
       });
 
       it('si la lectura falla no abre y deja reintentar', async () => {
         cashOnHand = () => throwError(() => new Error('SQLite ocupada'));
         await build(null);
-        component.setOpeningCounted(780);
 
         expect(component.canOpen()).toBe(false);
         fixture.detectChanges();
@@ -379,7 +331,6 @@ describe('CashSessionDialog (local-first)', () => {
         const enVuelo = new Subject<CashOnHand>();
         cashOnHand = () => enVuelo.asObservable();
         await build(null);
-        component.setOpeningCounted(780);
 
         component.confirmOpen();
         expect(openLocal).not.toHaveBeenCalled();
@@ -388,16 +339,6 @@ describe('CashSessionDialog (local-first)', () => {
         enVuelo.complete();
         component.confirmOpen();
         expect(openLocal).toHaveBeenCalledWith('u1', 'cajero@test.com', 780, expect.anything());
-      });
-
-      it('borrar el contado vuelve a deshabilitar el botón', async () => {
-        cashOnHand = () => of(detalle(780));
-        await build(null);
-
-        component.setOpeningCounted(780);
-        expect(component.canOpen()).toBe(true);
-        component.setOpeningCounted(null);
-        expect(component.canOpen()).toBe(false);
       });
 
       it('el modo cierre no consulta el efectivo heredado: ese turno ya tiene fondo', async () => {
