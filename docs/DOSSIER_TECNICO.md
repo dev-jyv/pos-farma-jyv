@@ -355,7 +355,7 @@ gross = base × (1 + iepsRate) × (1 + ivaRate)
 | V venta en farmacia sin receta | no | no | no | no |
 | VI venta libre | no | no | no | no |
 
-`resolveControlledRequirements(products)` agrega el ticket completo. Si un producto **no** trae `controlledGroup`, cae al flag heredado `requiresPrescription` (deuda de catálogo, ver 13). `validatePrescription` devuelve el primer motivo de bloqueo, con los mismos mensajes del backend. `isValidDoctorLicense` — cédula de 7 u 8 dígitos.
+`resolveControlledRequirements(products)` agrega el ticket completo. Si un producto **no** trae `controlledGroup`, cae al flag heredado `requiresPrescription` (deuda de catálogo, ver 13). `validatePrescription` devuelve el primer motivo de bloqueo, con los mismos mensajes del backend. `isValidDoctorLicense` — cédula de 6 a 8 dígitos.
 
 ### 7.5 `session-expiry.ts`
 

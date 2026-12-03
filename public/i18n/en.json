@@ -572,7 +572,7 @@
     "otherDoctor": "Other doctor (type below)",
     "doctorPlaceholder": "Doctor's name",
     "doctorLicense": "Professional license",
-    "doctorLicensePlaceholder": "7 or 8 digits",
+    "doctorLicensePlaceholder": "6 to 8 digits",
     "prescriptionFolio": "Prescription number",
     "required": "Required",
     "optional": "Optional",
@@ -628,7 +628,7 @@
     "rx": {
       "needsDataGroups": "This sale includes {{labels}} and requires prescription details.",
       "needsData": "This sale requires prescription details.",
-      "licenseDigits": "The professional license must have 7 or 8 digits.",
+      "licenseDigits": "The professional license must have 6 to 8 digits.",
       "folioRequired": "Group I to III medications require the prescription number.",
       "retentionRequired": "Groups I to III require keeping the prescription: confirm it was kept."
     }

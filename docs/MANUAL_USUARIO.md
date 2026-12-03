@@ -245,7 +245,7 @@ Reglas importantes:
 Debajo del botón aparece **la lista de lo que falta**, en el orden en que conviene resolverlo. Presionar **F9** sin poder cobrar te dice el primer pendiente. Los más comunes:
 
 - *Esta venta incluye Grupo … y requiere datos de receta médica.*
-- *La cédula profesional debe tener 7 u 8 dígitos.*
+- *La cédula profesional debe tener de 6 a 8 dígitos.*
 - *Los medicamentos de los grupos I a III requieren el folio de la receta.*
 - *Los grupos I a III exigen retener la receta: confirma la retención.*
 - *Falta que la terminal apruebe el cobro con tarjeta.*
@@ -281,7 +281,7 @@ En la ventana de cobro, la columna derecha muestra un aviso ámbar con **qué pr
 - **Médico registrado** — lista de los doctores dados de alta en el panel (solo aparece si hay alguno; con más de 5 puedes buscar por nombre o cédula). Al elegir uno se llenan solos el nombre y la cédula. Si el médico no está en la lista, usa la ✕ (**Otro médico (capturar abajo)**) y escribe sus datos a mano. Si el doctor no tiene cédula en el panel, escríbela tú.
 - **Receta completa** — aparece solo si elegiste un médico de la lista. Márcala cuando el cliente se lleva **todo** lo que le recetaron: así el médico recibe su comisión (por omisión 5 % de los medicamentos del ticket, sin impuestos), que se paga en su nómina. Si se lleva solo una parte, no la marques.
 - **Médico** — nombre completo. Obligatorio si el grupo pide receta.
-- **Cédula profesional** — 7 u 8 dígitos, solo números.
+- **Cédula profesional** — de 6 a 8 dígitos, solo números.
 - **Folio de receta** — dice *Obligatorio* u *Opcional* según el grupo.
 - **Confirmo que la receta se retuvo en la farmacia** — solo aparece en grupos I a III, y es obligatorio marcarla.
 
