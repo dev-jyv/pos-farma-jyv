@@ -92,10 +92,12 @@ describe('validatePrescription', () => {
     ).toBe('checkout.rx.needsDataGroups');
   });
 
-  it('valida la cédula profesional a 7 u 8 dígitos', () => {
+  it('valida la cédula profesional de 6 a 8 dígitos (las antiguas tienen 6)', () => {
     const requirements = resolveControlledRequirements([product({ controlledGroup: 'IV' })]);
 
-    expect(validatePrescription(requirements, { ...rx, doctorLicense: '123456' })).toBe('checkout.rx.licenseDigits');
+    expect(validatePrescription(requirements, { ...rx, doctorLicense: '12345' })).toBe('checkout.rx.licenseDigits');
+    expect(validatePrescription(requirements, { ...rx, doctorLicense: '123456' })).toBeNull();
+    expect(validatePrescription(requirements, { ...rx, doctorLicense: '123456789' })).toBe('checkout.rx.licenseDigits');
     expect(validatePrescription(requirements, { ...rx, doctorLicense: '12345678' })).toBeNull();
     expect(validatePrescription(requirements, { ...rx, doctorLicense: '12A45678' })).toBe('checkout.rx.licenseDigits');
   });

@@ -906,7 +906,7 @@
     "otherDoctor": "Otro médico (capturar abajo)",
     "doctorPlaceholder": "Nombre del médico",
     "doctorLicense": "Cédula profesional",
-    "doctorLicensePlaceholder": "7 u 8 dígitos",
+    "doctorLicensePlaceholder": "6 a 8 dígitos",
     "prescriptionFolio": "Folio de receta",
     "required": "Obligatorio",
     "optional": "Opcional",
@@ -962,7 +962,7 @@
     "rx": {
       "needsDataGroups": "Esta venta incluye {{labels}} y requiere datos de receta médica.",
       "needsData": "Esta venta requiere datos de receta médica.",
-      "licenseDigits": "La cédula profesional debe tener 7 u 8 dígitos.",
+      "licenseDigits": "La cédula profesional debe tener de 6 a 8 dígitos.",
       "folioRequired": "Los medicamentos de los grupos I a III requieren el folio de la receta.",
       "retentionRequired": "Los grupos I a III exigen retener la receta: confirma la retención."
     }

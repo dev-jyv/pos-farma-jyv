@@ -145,8 +145,8 @@ export function resolveControlledRequirements(
   };
 }
 
-/** Cédula profesional mexicana: 7 u 8 dígitos (misma validación que el backend). */
-export const DOCTOR_LICENSE_PATTERN = /^\d{7,8}$/;
+/** Cédula profesional mexicana: 6 a 8 dígitos (misma validación que el backend). */
+export const DOCTOR_LICENSE_PATTERN = /^\d{6,8}$/;
 
 export function isValidDoctorLicense(value: string): boolean {
   return DOCTOR_LICENSE_PATTERN.test(value.trim());

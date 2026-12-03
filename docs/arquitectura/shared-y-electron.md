@@ -276,11 +276,11 @@ grupo **manda sobre el flag** cuando existe (`models/index.ts:136-140`).
 |---|---|---|---|
 | 0 | `!requiresPrescription` | `null` (cumple) | `controlled.ts:170-172` |
 | 1 | `doctorName` vacío | "Esta venta incluye {grupos} y requiere datos de receta médica." (o genérico sin grupos) | `controlled.ts:173-180` |
-| 2 | cédula inválida | "La cédula profesional debe tener 7 u 8 dígitos." | `controlled.ts:181-183` |
+| 2 | cédula inválida | "La cédula profesional debe tener de 6 a 8 dígitos." | `controlled.ts:181-183` |
 | 3 | `requiresFolio` y folio vacío | "Los medicamentos de los grupos I a III requieren el folio de la receta." | `controlled.ts:184-186` |
 | 4 | `requiresRetention` y `!retained` | "Los grupos I a III exigen retener la receta: confirma la retención." | `controlled.ts:187-189` |
 
-Cédula profesional mexicana: `/^\d{7,8}$/` con `trim()` (`controlled.ts:149`, `151-153`) — misma
+Cédula profesional mexicana: `/^\d{6,8}$/` con `trim()` (`controlled.ts:149`, `151-153`) — misma
 validación que el backend.
 
 **Por qué se replica:** está escrito sin ambigüedad en `controlled.ts:8-11` — se replica para
