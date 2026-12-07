@@ -18,6 +18,13 @@ function toCashMovementDto(row) {
     createdAt: row.createdAt,
     pendingPush: row.pendingPush,
     pushError: row.pushError ?? null,
+    // Pago a proveedor (SPEC 72); `null` en los movimientos de siempre.
+    supplierInvoiceId: row.supplierInvoiceId ?? null,
+    supplierPaymentMethod: row.supplierPaymentMethod ?? null,
+    supplierInvoiceFolio: row.supplierInvoiceFolio ?? null,
+    supplierName: row.supplierName ?? null,
+    supplierReference: row.supplierReference ?? null,
+    idempotencyKey: row.idempotencyKey ?? null,
   };
 }
 
@@ -73,6 +80,57 @@ async function addMovement(prisma, cashSessionId, { type, amount, reason, catego
       createdBy,
       createdByLabel: createdByLabel ?? null,
       pendingPush: true,
+    },
+  });
+  return toCashMovementDto(created);
+}
+
+/**
+ * Pago a proveedor desde la caja (SPEC 72), local-first como cualquier
+ * movimiento: se guarda aquí y la cola lo sube a `POST /invoices/:id/payments`
+ * con su llave de idempotencia. En efectivo es un `withdrawal` que baja el
+ * esperado del turno; con tarjeta queda registrado pero el corte lo ignora.
+ *
+ * `synced`: la factura se dio de alta ya pagada en línea y el servidor ya
+ * registró el abono (`remoteId` = id del abono); solo falta reflejarlo en el
+ * cajón local.
+ */
+async function addSupplierPayment(prisma, cashSessionId, input) {
+  const {
+    invoiceId, invoiceFolio, supplierName, paymentMethod, amount, reference,
+    idempotencyKey, createdBy, createdByLabel, remoteId,
+  } = input;
+  if (!cashSessionId) {
+    throw new Error('Pagar a un proveedor requiere un turno abierto');
+  }
+  if (!invoiceId) {
+    throw new Error('Elige la factura que se paga');
+  }
+  if (paymentMethod !== 'cash' && paymentMethod !== 'card') {
+    throw new Error('El pago a proveedor es en efectivo o con tarjeta');
+  }
+  if (!(amount > 0)) {
+    throw new Error('El monto debe ser mayor a cero');
+  }
+  if (!remoteId) {
+    await assertTurnoAbiertoEnServidor(prisma, cashSessionId);
+  }
+  const created = await prisma.cashMovement.create({
+    data: {
+      cashSessionId,
+      type: 'withdrawal',
+      amount,
+      reason: `Pago a ${supplierName ?? 'proveedor'}, factura ${invoiceFolio ?? ''}`.trim(),
+      createdBy,
+      createdByLabel: createdByLabel ?? null,
+      pendingPush: !remoteId,
+      remoteId: remoteId ?? null,
+      supplierInvoiceId: invoiceId,
+      supplierPaymentMethod: paymentMethod,
+      supplierInvoiceFolio: invoiceFolio ?? null,
+      supplierName: supplierName ?? null,
+      supplierReference: reference?.trim() || null,
+      idempotencyKey: idempotencyKey ?? null,
     },
   });
   return toCashMovementDto(created);
@@ -340,6 +398,7 @@ async function clearPushError(prisma, localId) {
 module.exports = {
   toCashMovementDto,
   addMovement,
+  addSupplierPayment,
   listForSession,
   listAllLocal,
   countAllLocal,

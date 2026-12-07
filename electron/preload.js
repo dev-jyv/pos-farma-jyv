@@ -170,6 +170,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   cashMovements: {
     add: (cashSessionId, input) => ipcRenderer.invoke('cashMovements:add', cashSessionId, input),
+    addSupplierPayment: (cashSessionId, input) =>
+      ipcRenderer.invoke('cashMovements:addSupplierPayment', cashSessionId, input),
     updateExpense: (id, patch) => ipcRenderer.invoke('cashMovements:updateExpense', id, patch),
     listForSession: (cashSessionId) => ipcRenderer.invoke('cashMovements:listForSession', cashSessionId),
     listAllLocal: (filters) => ipcRenderer.invoke('cashMovements:listAllLocal', filters),

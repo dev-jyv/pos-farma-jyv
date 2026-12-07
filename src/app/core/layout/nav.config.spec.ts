@@ -80,6 +80,7 @@ describe('NAV_ITEMS', () => {
       'nav.expenses',
       'nav.categories',
       'nav.suppliers',
+      'nav.supplierPayment',
       'nav.invoices',
       'nav.invoiceRag',
       'nav.products',

@@ -14,7 +14,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/notifications/notification.service';
 import { CashMovement, ExpenseCategory } from '../../../../shared/models';
 import {
-  EXPENSE_CATEGORIES,
+  CAPTURABLE_EXPENSE_CATEGORIES,
   expenseCategoryKey,
   expenseCategoryNeedsDescription,
 } from '../../../../shared/utils/expense-category';
@@ -86,7 +86,7 @@ export class ExpenseForm {
    */
   readonly categoryOptions = computed<{ label: string; value: ExpenseCategory }[]>(() => {
     this.translate.currentLang();
-    return EXPENSE_CATEGORIES.map((value) => ({
+    return CAPTURABLE_EXPENSE_CATEGORIES.map((value) => ({
       label: this.translate.instant(expenseCategoryKey(value)) as string,
       value,
     }));

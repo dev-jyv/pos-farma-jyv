@@ -772,6 +772,8 @@ export interface CashSessionSummary {
   };
   grandTotal: number;
   cashInDrawer: number;
+  /** Retiros por pago a proveedor (SPEC 72); ya van dentro de `withdrawals`. */
+  supplierPayments?: number;
   /**
    * Ausente cuando el turno no vio servicios —y también en todo turno cerrado
    * antes de esta funcionalidad, cuyo resumen quedó congelado sin el bloque.

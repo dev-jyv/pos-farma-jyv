@@ -482,4 +482,67 @@ describe('CashMovementService (local-first)', () => {
       request.flush([]);
     });
   });
+
+  describe('pago a proveedor (SPEC 72)', () => {
+    it('sube a la factura con el turno remoto, la llave y offline, y guarda el id del abono', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          ...movement({ type: 'withdrawal', category: null, description: null }),
+          cashSessionRemoteId: 'remote-1',
+          appVersion: '1.2.0',
+          supplierInvoiceId: 'fac-1',
+          supplierPaymentMethod: 'cash',
+          supplierReference: 'REF-9',
+          idempotencyKey: 'spay-llave-1234',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body).toEqual({
+        amount: 120,
+        paymentMethod: 'cash',
+        cashSessionId: 'remote-1',
+        reference: 'REF-9',
+        idempotencyKey: 'spay-llave-1234',
+        offline: true,
+      });
+      request.flush({ data: { id: 'abono-1', status: 'unreconciled' } });
+      await flushMicrotasks();
+      expect(cashMovements.markSynced).toHaveBeenCalledWith('mov-1', 'abono-1');
+    });
+
+    it('con tarjeta no manda turno', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          ...movement({ type: 'withdrawal' }),
+          cashSessionRemoteId: 'remote-1',
+          supplierInvoiceId: 'fac-1',
+          supplierPaymentMethod: 'card',
+          idempotencyKey: 'spay-llave-5678',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body.cashSessionId).toBeUndefined();
+      expect(request.request.body.paymentMethod).toBe('card');
+      request.flush({ data: { id: 'abono-2' } });
+      await flushMicrotasks();
+    });
+
+    it('un gasto manda la versión de la caja', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        { ...movement(), cashSessionRemoteId: 'remote-1', appVersion: '1.2.0' },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+      const request = http.expectOne(`${BASE}/remote-1/movements`);
+      expect(request.request.body.appVersion).toBe('1.2.0');
+      request.flush({ data: { id: 'r' } });
+      await flushMicrotasks();
+    });
+  });
 });

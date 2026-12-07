@@ -85,6 +85,8 @@ function buildSummary(openingAmount, sales, movements) {
     }
   }
 
+  // Desglose de los retiros por pago a proveedor (SPEC 72); el esperado no cambia.
+  let supplierPayments = 0;
   const movementTotals = {
     deposits: emptyMovement(),
     withdrawals: emptyMovement(),
@@ -92,6 +94,13 @@ function buildSummary(openingAmount, sales, movements) {
   };
 
   for (const movement of movements) {
+    // Pago a proveedor con tarjeta (SPEC 72): no sale del cajón.
+    if (movement.supplierPaymentMethod === 'card') {
+      continue;
+    }
+    if (movement.supplierPaymentMethod === 'cash' && movement.type === 'withdrawal') {
+      supplierPayments += movement.amount;
+    }
     if (movement.type === 'deposit') {
       movementTotals.deposits.count += 1;
       movementTotals.deposits.total += movement.amount;
@@ -126,6 +135,7 @@ function buildSummary(openingAmount, sales, movements) {
       movements: movementTotals,
       grandTotal: round(grandTotal),
       cashInDrawer,
+      ...(supplierPayments ? { supplierPayments: round(supplierPayments) } : {}),
       // Se omite si el turno no vio servicios: una farmacia que no los usa no
       // debe encontrarse un bloque vacío en su corte.
       ...(services.count || services.voidedCount ? { services } : {}),
@@ -306,7 +316,7 @@ async function getLiveSummary(prisma, cashSessionId) {
     }),
     prisma.cashMovement.findMany({
       where: { cashSessionId },
-      select: { type: true, amount: true },
+      select: { type: true, amount: true, supplierPaymentMethod: true },
     }),
   ]);
   const { summary, expectedCashAmount, expectedServicesCashAmount } = buildSummary(

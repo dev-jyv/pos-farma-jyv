@@ -136,7 +136,8 @@
       "admin": "Administración",
       "catalog": "Catálogo",
       "inventory": "Inventario"
-    }
+    },
+    "supplierPayment": "Pagar a proveedor"
   },
   "categories": {
     "title": "Categorías",
@@ -237,12 +238,17 @@
     "msg": {
       "loadError": "No se pudieron cargar las facturas.",
       "created": "Factura registrada.",
-      "loadOneError": "No se pudo cargar la factura."
+      "loadOneError": "No se pudo cargar la factura.",
+      "paidMirrorFailed": "La factura quedó pagada, pero no se pudo reflejar el retiro en el corte local. Avisa a un administrador."
     },
     "upload": {
       "badType": "Tipo de archivo no permitido. Usa PDF o imagen (JPEG, PNG, WebP).",
       "tooBig": "El archivo no puede superar los 10 MB."
-    }
+    },
+    "paid": "Ya está pagada",
+    "paidCash": "Efectivo de la caja",
+    "paidCard": "Tarjeta",
+    "paidCashNeedsShift": "El efectivo requiere un turno abierto y ya sincronizado."
   },
   "invoiceRag": {
     "title": "Facturas-RAG",
@@ -852,7 +858,8 @@
     "openingCounted": "Efectivo contado",
     "openingCountedNoClose": "Este equipo no tiene cierres previos: captura el efectivo con el que abres.",
     "clockBlockedOpen": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de abrir el turno (hora del servidor: {{serverTime}}).",
-    "clockBlockedClose": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de cerrar el turno (hora del servidor: {{serverTime}})."
+    "clockBlockedClose": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de cerrar el turno (hora del servidor: {{serverTime}}).",
+    "supplierPayments": "Pagos a proveedor"
   },
   "checkout": {
     "activatePdv": "Activar PDV",
@@ -1202,7 +1209,8 @@
     "saveEdit": "Guardar corrección",
     "updated": "Gasto corregido.",
     "updateError": "No se pudo corregir el gasto.",
-    "notCurrentShift": "Ese gasto no es del turno abierto: no se puede corregir aquí."
+    "notCurrentShift": "Ese gasto no es del turno abierto: no se puede corregir aquí.",
+    "supplierHint": "Para pagar a un proveedor usa Pagar a proveedor"
   },
   "cashBox": {
     "title": "Efectivo de farmacia",
@@ -1368,9 +1376,34 @@
       "services": "Servicios",
       "servicesVoided": "Anulados",
       "servicesTotal": "Total servicios",
-      "commissions": "Comisiones generadas"
+      "commissions": "Comisiones generadas",
+      "supplierPayments": "Pagos a proveedor"
     },
     "boxes": "{{boxes}} cajas × {{piecesPerBox}} pzas",
     "boxOne": "{{boxes}} caja × {{piecesPerBox}} pzas"
+  },
+  "supplierPayment": {
+    "title": "Pagar a proveedor",
+    "back": "Volver",
+    "supplier": "Proveedor",
+    "supplierPlaceholder": "Busca al proveedor",
+    "loading": "Cargando facturas…",
+    "loadError": "No se pudieron cargar las facturas (se necesita conexión).",
+    "noInvoices": "Este proveedor no tiene facturas con saldo.",
+    "invoices": "Facturas con saldo",
+    "method": "Forma de pago",
+    "methodCash": "Efectivo de la caja",
+    "methodCard": "Tarjeta",
+    "amount": "Monto",
+    "balance": "Saldo de la factura: ${{balance}}",
+    "reference": "Referencia (opcional)",
+    "confirm": "Registrar pago",
+    "noSession": "Abre un turno para pagar a un proveedor.",
+    "noInvoice": "Elige la factura que se paga.",
+    "noAmount": "Captura el monto.",
+    "overBalance": "El monto supera el saldo de la factura.",
+    "alreadyPaid": "La factura ya no tiene saldo: otra caja la pagó.",
+    "balanceChanged": "El saldo cambió a ${{balance}}. Revisa el monto.",
+    "saved": "Pago registrado. Se sube al sincronizar."
   }
 }

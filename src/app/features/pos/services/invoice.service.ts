@@ -31,6 +31,20 @@ export interface CreateInvoicePayload {
   hasInvoice: boolean;
   /** Opcional: la factura se registra aunque el comprobante llegue después. */
   fileUrl?: string;
+  /**
+   * Factura que nace pagada por su total (SPEC 72). Con `cashSessionId` (el
+   * `remoteId` del turno) el efectivo sale del cajón en la misma transacción.
+   */
+  payment?: { paymentMethod: 'cash' | 'card' | 'transfer'; cashSessionId?: string; reference?: string };
+}
+
+/** Factura con saldo, en forma ligera (`GET /invoices/options`). */
+export interface InvoiceOption {
+  id: string;
+  invoiceNumber: string;
+  supplierId: string;
+  invoiceDate: Date;
+  balance: number;
 }
 
 interface InvoiceDto {
@@ -90,8 +104,36 @@ export class InvoiceService {
   }
 
   create(payload: CreateInvoicePayload): Observable<PurchaseInvoice> {
-    return this.http
-      .post<unknown>(`${this.apiUrl}/invoices`, payload)
-      .pipe(map((response) => mapInvoice(unwrapEntity<InvoiceDto>(response))));
+    return this.createWithPayment(payload).pipe(map((result) => result.invoice));
+  }
+
+  /** Alta que devuelve también el abono, cuando la factura nació pagada (SPEC 72). */
+  createWithPayment(
+    payload: CreateInvoicePayload,
+  ): Observable<{ invoice: PurchaseInvoice; paymentId: string | null }> {
+    return this.http.post<unknown>(`${this.apiUrl}/invoices`, payload).pipe(
+      map((response) => ({
+        invoice: mapInvoice(unwrapEntity<InvoiceDto>(response)),
+        paymentId: (response as { payment?: { id?: string } | null })?.payment?.id ?? null,
+      })),
+    );
+  }
+
+  /** Facturas con saldo por pagar, para «Pagar a proveedor» (SPEC 72). */
+  listOptions(): Observable<InvoiceOption[]> {
+    return this.http.get<unknown>(`${this.apiUrl}/invoices/options`).pipe(
+      map((response) =>
+        unwrapListWithMeta<{
+          id: string;
+          invoiceNumber: string;
+          supplierId: string;
+          invoiceDate: unknown;
+          balance: number;
+        }>(response).items.map((item) => ({
+          ...item,
+          invoiceDate: toDate(item.invoiceDate),
+        })),
+      ),
+    );
   }
 }

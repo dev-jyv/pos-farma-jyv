@@ -6,7 +6,12 @@ import { providePrimeNG } from 'primeng/config';
 import { of, throwError } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { signal } from '@angular/core';
+
+import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/notifications/notification.service';
+import { CashMovementService } from '../../services/cash-movement.service';
+import { CashSessionService } from '../../services/cash-session.service';
 import { InvoiceService } from '../../services/invoice.service';
 import { SupplierService } from '../../services/supplier.service';
 import { UploadsService } from '../../services/uploads.service';
@@ -24,6 +29,9 @@ describe('InvoiceForm', () => {
   let uploadInvoice: Mock;
   let navigate: Mock;
   let notifyError: Mock;
+  let createSupplierPayment: Mock;
+  const session = signal<{ id: string; remoteId: string | null } | null>(null);
+  const isOpen = signal(false);
 
   /** Lo que se manda al backend en la última alta. */
   const ultimaAlta = () => create.mock.calls.at(-1)![0];
@@ -33,7 +41,10 @@ describe('InvoiceForm', () => {
   }
 
   beforeEach(async () => {
-    create = vi.fn(() => of({ id: 'inv-1' }));
+    create = vi.fn(() => of({ invoice: { id: 'inv-1' }, paymentId: null }));
+    createSupplierPayment = vi.fn(() => of({ id: 'mov-1' }));
+    session.set(null);
+    isOpen.set(false);
     // `uploadInvoice`, no `upload`: el comprobante va a Cloudflare R2 por su
     // propia ruta (`POST /uploads/facturas`).
     uploadInvoice = vi.fn(() => of({ storagePath: 'facturas/u-1/factura.pdf' }));
@@ -45,7 +56,16 @@ describe('InvoiceForm', () => {
       providers: [
         providePrimeNG({}),
         MessageService,
-        { provide: InvoiceService, useValue: { create } },
+        { provide: InvoiceService, useValue: { createWithPayment: create } },
+        {
+          provide: CashSessionService,
+          useValue: { current: session, isOpen, refreshCurrent: () => of(null) },
+        },
+        { provide: CashMovementService, useValue: { createSupplierPayment } },
+        {
+          provide: AuthService,
+          useValue: { user: () => ({ uid: 'cajero' }), profile: () => ({ email: 'c@x.mx' }) },
+        },
         { provide: UploadsService, useValue: { uploadInvoice } },
         { provide: SupplierService, useValue: { listActive: () => of([]) } },
         { provide: Router, useValue: { navigate } },
@@ -63,6 +83,42 @@ describe('InvoiceForm', () => {
       invoiceDate: '2026-09-05',
       totalAmount: 100,
       hasInvoice: true,
+    });
+  });
+
+  describe('«Ya está pagada» (SPEC 72)', () => {
+    it('sin marcarla no manda pago', () => {
+      component.save();
+      expect(ultimaAlta().payment).toBeUndefined();
+    });
+
+    it('en efectivo manda el turno remoto y refleja el retiro en el corte local', () => {
+      session.set({ id: 'local-1', remoteId: 'remoto-1' });
+      isOpen.set(true);
+      create.mockReturnValue(of({ invoice: { id: 'inv-1' }, paymentId: 'abono-1' }));
+      component.form.patchValue({ paid: true, paymentMethod: 'cash' });
+
+      component.save();
+
+      expect(ultimaAlta().payment).toEqual({ paymentMethod: 'cash', cashSessionId: 'remoto-1' });
+      expect(createSupplierPayment).toHaveBeenCalledWith('local-1', expect.objectContaining({
+        invoiceId: 'inv-1',
+        paymentMethod: 'cash',
+        amount: 100,
+        remoteId: 'abono-1',
+      }));
+    });
+
+    it('sin turno subido no ofrece efectivo: va con tarjeta y no toca el cajón', () => {
+      session.set({ id: 'local-1', remoteId: null });
+      isOpen.set(true);
+      component.form.patchValue({ paid: true, paymentMethod: 'cash' });
+
+      component.save();
+
+      expect(component.cashAvailable()).toBe(false);
+      expect(ultimaAlta().payment).toEqual({ paymentMethod: 'card' });
+      expect(createSupplierPayment).not.toHaveBeenCalled();
     });
   });
 

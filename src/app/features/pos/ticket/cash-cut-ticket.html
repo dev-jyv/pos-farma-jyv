@@ -43,6 +43,12 @@
         <span>{{ 'ticket.cut.withdrawals' | translate }}</span>
         <span>{{ summary().movements.withdrawals.total | currency: 'MXN':'symbol-narrow':'1.2-2' }}</span>
       </div>
+      @if (summary().supplierPayments) {
+        <div class="row">
+          <span>&nbsp;&nbsp;{{ 'ticket.cut.supplierPayments' | translate }}</span>
+          <span>{{ summary().supplierPayments | currency: 'MXN':'symbol-narrow':'1.2-2' }}</span>
+        </div>
+      }
     }
     @if (summary().movements.expenses.count > 0) {
       <div class="row">

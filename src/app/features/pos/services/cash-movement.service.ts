@@ -9,7 +9,11 @@ import {
   toDate,
   unwrapListWithMeta,
 } from '../../../core/api/api.utils';
-import { LocalCashMovementInput, PendingCashMovement } from '../../../core/electron/window.d';
+import {
+  LocalCashMovementInput,
+  LocalSupplierPaymentInput,
+  PendingCashMovement,
+} from '../../../core/electron/window.d';
 import { CashMovement, CashMovementType, ExpenseCategory } from '../../../shared/models';
 import { environment } from '../../../../environments/environment';
 import { PushOwner } from '../../../core/sync/push-owner';
@@ -50,6 +54,20 @@ export class CashMovementService {
         this.refreshPending();
         return of(movement);
       }),
+    );
+  }
+
+  /**
+   * Pago a proveedor desde la caja (SPEC 72), local-first: se guarda en SQLite
+   * y la cola lo sube a `POST /invoices/:id/payments` con su llave. Sin red el
+   * efectivo ya baja del esperado del turno.
+   */
+  createSupplierPayment(
+    cashSessionId: string,
+    input: LocalSupplierPaymentInput,
+  ): Observable<CashMovement> {
+    return from(this.api().addSupplierPayment(cashSessionId, input)).pipe(
+      tap(() => this.refreshPending()),
     );
   }
 
@@ -258,6 +276,9 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
   }
 
   private pushOneNow(item: PendingCashMovement): Observable<unknown> {
+    if (item.supplierInvoiceId) {
+      return this.pushSupplierPayment(item);
+    }
     const request$ = item.cashSessionRemoteId
       ? this.http.post<unknown>(
           `${this.apiUrl}/cash-sessions/${item.cashSessionRemoteId}/movements`,
@@ -267,6 +288,7 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
             reason: item.reason,
             ...(item.category ? { category: item.category } : {}),
             ...(item.description ? { description: item.description } : {}),
+            ...(item.appVersion ? { appVersion: item.appVersion } : {}),
           },
         )
       : this.http.post<unknown>(`${this.apiUrl}/cash-sessions/movements`, {
@@ -282,6 +304,40 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
           // reintenta; antes se llamaba sin él y siempre quedaba en `null`.
           const remote = unwrapEntity<CashMovement | null>(response);
           return from(this.api().markSynced(item.id, remote?.id ?? null));
+        }),
+        catchError((error: unknown) => {
+          if (this.isPermanentFailure(error)) {
+            return from(this.api().markPushFailed(item.id, getApiErrorMessage(error)));
+          }
+          return EMPTY;
+        }),
+      );
+  }
+
+  /**
+   * Abono a la factura (SPEC 72). `offline: true` porque viene de la cola: si
+   * otra caja ya la pagó, el servidor lo guarda como no conciliado en vez de
+   * rechazarlo, y el retiro del turno se conserva porque el efectivo salió.
+   * La llave hace que el reintento devuelva el mismo abono.
+   */
+  private pushSupplierPayment(item: PendingCashMovement): Observable<unknown> {
+    const cash = item.supplierPaymentMethod === 'cash';
+    if (cash && !item.cashSessionRemoteId) {
+      return EMPTY;
+    }
+    return this.http
+      .post<unknown>(`${this.apiUrl}/invoices/${item.supplierInvoiceId}/payments`, {
+        amount: item.amount,
+        paymentMethod: item.supplierPaymentMethod,
+        ...(cash ? { cashSessionId: item.cashSessionRemoteId } : {}),
+        ...(item.supplierReference ? { reference: item.supplierReference } : {}),
+        ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
+        offline: true,
+      })
+      .pipe(
+        switchMap((response) => {
+          const payment = unwrapEntity<{ id?: string } | null>(response);
+          return from(this.api().markSynced(item.id, payment?.id ?? null));
         }),
         catchError((error: unknown) => {
           if (this.isPermanentFailure(error)) {

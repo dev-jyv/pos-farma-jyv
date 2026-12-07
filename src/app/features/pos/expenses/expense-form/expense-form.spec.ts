@@ -127,7 +127,7 @@ describe('ExpenseForm', () => {
     expect(refreshCurrent).toHaveBeenCalledWith('u1');
   });
 
-  it('ofrece exactamente las 8 categorías del negocio', () => {
+  it('ofrece las categorías capturables, sin «Proveedor» (SPEC 72)', () => {
     expect(component.categoryOptions().map((option) => option.value)).toEqual([
       'salary',
       'food',
@@ -135,7 +135,6 @@ describe('ExpenseForm', () => {
       'contingency',
       'electricity',
       'supplies',
-      'supplier',
       'other',
     ]);
   });

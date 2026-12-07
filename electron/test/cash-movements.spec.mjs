@@ -450,3 +450,57 @@ describe('efecto de los gastos sobre el corte', () => {
     expect(expectedCashAmount).toBe(500);
   });
 });
+
+describe('pago a proveedor desde la caja (SPEC 72)', () => {
+  const pago = (overrides = {}) => ({
+    invoiceId: 'fac-remota-1',
+    invoiceFolio: 'A-100',
+    supplierName: 'Distribuidora',
+    paymentMethod: 'cash',
+    amount: 120,
+    idempotencyKey: 'spay-llave-1234',
+    createdBy: CAJERO,
+    ...overrides,
+  });
+
+  it('en efectivo es un retiro pendiente que baja el esperado y sale en el desglose', async () => {
+    const movimiento = await cashMovements.addSupplierPayment(prisma, turno.id, pago());
+    expect(movimiento).toMatchObject({
+      type: 'withdrawal',
+      amount: 120,
+      pendingPush: true,
+      supplierInvoiceId: 'fac-remota-1',
+      supplierPaymentMethod: 'cash',
+      idempotencyKey: 'spay-llave-1234',
+    });
+    expect(movimiento.reason).toBe('Pago a Distribuidora, factura A-100');
+
+    const { expectedCashAmount, summary } = await cashSessions.getLiveSummary(prisma, turno.id);
+    expect(expectedCashAmount).toBe(380);
+    expect(summary.supplierPayments).toBe(120);
+  });
+
+  it('con tarjeta no toca el cajón', async () => {
+    await cashMovements.addSupplierPayment(prisma, turno.id, pago({ paymentMethod: 'card' }));
+    const { expectedCashAmount, summary } = await cashSessions.getLiveSummary(prisma, turno.id);
+    expect(expectedCashAmount).toBe(500);
+    expect(summary.supplierPayments).toBeUndefined();
+  });
+
+  it('el ya registrado en el servidor nace subido con su remoteId', async () => {
+    const movimiento = await cashMovements.addSupplierPayment(
+      prisma, turno.id, pago({ remoteId: 'abono-remoto' }),
+    );
+    expect(movimiento).toMatchObject({ pendingPush: false, remoteId: 'abono-remoto' });
+  });
+
+  it('exige turno, factura, método válido y monto', async () => {
+    await expect(cashMovements.addSupplierPayment(prisma, null, pago())).rejects.toThrow(/turno/);
+    await expect(cashMovements.addSupplierPayment(prisma, turno.id, pago({ invoiceId: '' })))
+      .rejects.toThrow(/factura/);
+    await expect(cashMovements.addSupplierPayment(prisma, turno.id, pago({ paymentMethod: 'transfer' })))
+      .rejects.toThrow(/efectivo o con tarjeta/);
+    await expect(cashMovements.addSupplierPayment(prisma, turno.id, pago({ amount: 0 })))
+      .rejects.toThrow(/mayor a cero/);
+  });
+});

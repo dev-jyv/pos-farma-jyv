@@ -143,6 +143,34 @@
         </div>
       </div>
 
+      <div class="flex flex-col gap-2 rounded-lg border border-[var(--pos-border)] p-3">
+        <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <input type="checkbox" formControlName="paid" data-testid="invoice-paid" />
+          {{ 'invoices.paid' | translate }}
+        </label>
+        @if (form.controls.paid.value) {
+          <div class="flex gap-2">
+            @if (cashAvailable()) {
+              <p-button
+                type="button"
+                [label]="'invoices.paidCash' | translate"
+                [outlined]="form.controls.paymentMethod.value !== 'cash'"
+                (onClick)="form.controls.paymentMethod.setValue('cash')"
+              />
+            }
+            <p-button
+              type="button"
+              [label]="'invoices.paidCard' | translate"
+              [outlined]="form.controls.paymentMethod.value !== 'card'"
+              (onClick)="form.controls.paymentMethod.setValue('card')"
+            />
+          </div>
+          @if (!cashAvailable()) {
+            <span class="text-xs text-slate-500">{{ 'invoices.paidCashNeedsShift' | translate }}</span>
+          }
+        }
+      </div>
+
       <div class="flex justify-end gap-2 border-t border-[var(--pos-border)] pt-4">
         <p-button
           type="button"

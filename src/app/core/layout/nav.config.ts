@@ -152,6 +152,15 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'catalog',
   },
   {
+    labelKey: 'nav.supplierPayment',
+    path: '/pos/pagar-proveedor',
+    icon: 'pi pi-credit-card',
+    hotkey: '',
+    // SPEC 72: reemplaza al gasto «Proveedor»; liquida la factura.
+    permission: { area: 'pos', level: 'write' },
+    group: 'inventory',
+  },
+  {
     labelKey: 'nav.invoices',
     path: '/pos/facturas',
     icon: 'pi pi-file',

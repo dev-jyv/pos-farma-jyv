@@ -408,6 +408,16 @@ model CashMovement {
   createdAt      DateTime     @default(now())
   pendingPush    Boolean      @default(true)
   pushError      String?
+  /// Pago a proveedor (SPEC 72): factura del servidor que liquida. Con él, el
+  /// push va a `POST /invoices/:id/payments` y no a los movimientos del turno.
+  supplierInvoiceId     String?
+  /// 'cash' | 'card'. `card` no sale del cajón: el corte lo ignora.
+  supplierPaymentMethod String?
+  supplierInvoiceFolio  String?
+  supplierName          String?
+  supplierReference     String?
+  /// Llave de idempotencia del abono: el reintento no lo duplica.
+  idempotencyKey        String?
 
   @@index([cashSessionId])
   @@index([pendingPush])

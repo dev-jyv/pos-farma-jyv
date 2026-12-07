@@ -37,7 +37,8 @@
       "admin": "Administration",
       "catalog": "Catalog",
       "inventory": "Inventory"
-    }
+    },
+    "supplierPayment": "Pay supplier"
   },
   "shell": {
     "banner": {
@@ -518,7 +519,8 @@
     "openingCounted": "Counted cash",
     "openingCountedNoClose": "This device has no previous closes: enter the cash you are opening with.",
     "clockBlockedOpen": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before opening the shift (server time: {{serverTime}}).",
-    "clockBlockedClose": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before closing the shift (server time: {{serverTime}})."
+    "clockBlockedClose": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before closing the shift (server time: {{serverTime}}).",
+    "supplierPayments": "Supplier payments"
   },
   "checkout": {
     "activatePdv": "Activate PDV",
@@ -970,12 +972,17 @@
     "msg": {
       "loadError": "Invoices could not be loaded.",
       "created": "Invoice recorded.",
-      "loadOneError": "The invoice could not be loaded."
+      "loadOneError": "The invoice could not be loaded.",
+      "paidMirrorFailed": "The invoice is paid, but the withdrawal could not be added to the local cut. Tell an administrator."
     },
     "upload": {
       "badType": "File type not allowed. Use PDF or an image (JPEG, PNG, WebP).",
       "tooBig": "The file cannot exceed 10 MB."
-    }
+    },
+    "paid": "Already paid",
+    "paidCash": "Cash from drawer",
+    "paidCard": "Card",
+    "paidCashNeedsShift": "Cash needs an open, synced shift."
   },
   "invoiceRag": {
     "title": "Invoices-RAG",
@@ -1202,7 +1209,8 @@
     "saveEdit": "Save fix",
     "updated": "Expense fixed.",
     "updateError": "Could not fix the expense.",
-    "notCurrentShift": "That expense is not from the open shift: it cannot be corrected here."
+    "notCurrentShift": "That expense is not from the open shift: it cannot be corrected here.",
+    "supplierHint": "To pay a supplier use Pay supplier"
   },
   "cashBox": {
     "title": "Pharmacy cash",
@@ -1368,9 +1376,34 @@
       "services": "Services",
       "servicesVoided": "Voided",
       "servicesTotal": "Services total",
-      "commissions": "Commissions earned"
+      "commissions": "Commissions earned",
+      "supplierPayments": "Supplier payments"
     },
     "boxes": "{{boxes}} boxes × {{piecesPerBox}} pcs",
     "boxOne": "{{boxes}} box × {{piecesPerBox}} pcs"
+  },
+  "supplierPayment": {
+    "title": "Pay supplier",
+    "back": "Back",
+    "supplier": "Supplier",
+    "supplierPlaceholder": "Search supplier",
+    "loading": "Loading invoices…",
+    "loadError": "Could not load invoices (connection required).",
+    "noInvoices": "This supplier has no invoices with a balance.",
+    "invoices": "Invoices with balance",
+    "method": "Payment method",
+    "methodCash": "Cash from drawer",
+    "methodCard": "Card",
+    "amount": "Amount",
+    "balance": "Invoice balance: ${{balance}}",
+    "reference": "Reference (optional)",
+    "confirm": "Record payment",
+    "noSession": "Open a shift to pay a supplier.",
+    "noInvoice": "Pick the invoice being paid.",
+    "noAmount": "Enter the amount.",
+    "overBalance": "The amount exceeds the invoice balance.",
+    "alreadyPaid": "The invoice has no balance left: another register paid it.",
+    "balanceChanged": "The balance changed to ${{balance}}. Check the amount.",
+    "saved": "Payment recorded. It uploads on sync."
   }
 }
