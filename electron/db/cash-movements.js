@@ -25,8 +25,15 @@ function toCashMovementDto(row) {
     supplierName: row.supplierName ?? null,
     supplierReference: row.supplierReference ?? null,
     idempotencyKey: row.idempotencyKey ?? null,
+    // Destino del retiro (SPEC 73); `null` en los demás movimientos.
+    destination: row.destination ?? null,
+    bankAccountId: row.bankAccountId ?? null,
+    bankAccountName: row.bankAccountName ?? null,
   };
 }
+
+/** Destinos de un retiro (SPEC 73), igual que el backend. */
+const WITHDRAWAL_DESTINATIONS = new Set(['owner', 'bank', 'other']);
 
 /**
  * Un turno cerrado **en el servidor** ya no acepta movimientos: el backend
@@ -58,8 +65,26 @@ async function assertTurnoAbiertoEnServidor(prisma, cashSessionId) {
  * mete o saca efectivo sin turno abierto. Un gasto sí exige turno, porque su
  * desglose solo tiene sentido dentro de un corte.
  */
-async function addMovement(prisma, cashSessionId, { type, amount, reason, category, description, createdBy, createdByLabel }) {
+async function addMovement(prisma, cashSessionId, {
+  type, amount, reason, category, description, createdBy, createdByLabel,
+  destination, bankAccountId, bankAccountName,
+}) {
   await assertTurnoAbiertoEnServidor(prisma, cashSessionId);
+  // SPEC 73: todo retiro nuevo dice a dónde fue el dinero. Mismas reglas que
+  // el backend, que rechaza un retiro sin destino de un POS nuevo.
+  // shortcut: sin destino se acepta (lo exige la pantalla); sube sin versión y
+  // el backend lo guarda como `other`, igual que un POS anterior.
+  if (type === 'withdrawal' && destination !== undefined && destination !== null) {
+    if (!WITHDRAWAL_DESTINATIONS.has(destination)) {
+      throw new Error('Elige el destino del retiro');
+    }
+    if (destination === 'bank' && !bankAccountId) {
+      throw new Error('Elige la cuenta a la que se depositó');
+    }
+    if (destination === 'other' && !description?.trim()) {
+      throw new Error('Describe a dónde fue el dinero');
+    }
+  }
   if (type === 'expense' && !category) {
     throw new Error('La categoría es requerida para gastos');
   }
@@ -80,6 +105,13 @@ async function addMovement(prisma, cashSessionId, { type, amount, reason, catego
       createdBy,
       createdByLabel: createdByLabel ?? null,
       pendingPush: true,
+      ...(type === 'withdrawal' && destination
+        ? {
+            destination,
+            bankAccountId: destination === 'bank' ? bankAccountId : null,
+            bankAccountName: destination === 'bank' ? bankAccountName ?? null : null,
+          }
+        : {}),
     },
   });
   return toCashMovementDto(created);

@@ -2,6 +2,7 @@ import {
   CashAdjustmentStatus,
   CashMovement,
   CashMovementType,
+  CashWithdrawalDestination,
   CashSession,
   CashSessionSummary,
   CouponDto,
@@ -233,6 +234,10 @@ export interface LocalCashMovementInput {
   description?: string;
   createdBy: string;
   createdByLabel?: string;
+  /** Destino del retiro (SPEC 73); obligatorio en un retiro. */
+  destination?: CashWithdrawalDestination;
+  bankAccountId?: string;
+  bankAccountName?: string;
 }
 
 /** Pago a proveedor desde la caja (SPEC 72). */

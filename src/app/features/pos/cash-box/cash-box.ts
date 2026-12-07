@@ -13,11 +13,22 @@ import { catchError, finalize, forkJoin, from, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CashOnHand } from '../../../core/electron/window.d';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { CashMovement, CashSession } from '../../../shared/models';
-import { CashMovementService } from '../services/cash-movement.service';
+import { CashMovement, CashSession, CashWithdrawalDestination } from '../../../shared/models';
+import { CashMovementService, DestinationBankAccount } from '../services/cash-movement.service';
 import { CashSessionService } from '../services/cash-session.service';
 
 type CashBoxType = 'deposit' | 'withdrawal';
+
+/** Último destino usado (SPEC 73): queda seleccionado en el siguiente retiro. */
+const LAST_DESTINATION_KEY = 'farmajyv.cashBox.lastDestination';
+const DESTINATIONS: readonly CashWithdrawalDestination[] = ['owner', 'bank', 'other'];
+
+function readLastDestination(): CashWithdrawalDestination | null {
+  const value = localStorage.getItem(LAST_DESTINATION_KEY);
+  return DESTINATIONS.includes(value as CashWithdrawalDestination)
+    ? (value as CashWithdrawalDestination)
+    : null;
+}
 
 const EMPTY_BALANCE: CashOnHand = {
   amount: 0,
@@ -77,6 +88,22 @@ export class CashBoxScreen {
   readonly saving = signal(false);
 
   /**
+   * Destino del retiro (SPEC 73). `owner` (retiro del socio) solo lo ve un
+   * admin: el backend responde 403 a cualquier otro rol.
+   */
+  readonly destination = signal<CashWithdrawalDestination | null>(this.initialDestination());
+  readonly bankAccountId = signal<string | null>(null);
+  readonly description = signal('');
+  readonly bankAccounts = signal<DestinationBankAccount[]>([]);
+
+  readonly destinationOptions = computed<{ label: string; value: CashWithdrawalDestination }[]>(() => {
+    this.translate.currentLang();
+    return DESTINATIONS.filter((value) => value !== 'owner' || this.authService.isAdmin()).map(
+      (value) => ({ label: this.translate.instant(`cashBox.destination.${value}`) as string, value }),
+    );
+  });
+
+  /**
    * Efectivo que DEBE haber en la caja: lo contado en el último corte más o
    * menos lo movido después. No es la suma de todos los movimientos —los de un
    * turno ya entraron al conteo de su corte, y restarlos otra vez los contaría
@@ -116,6 +143,16 @@ export class CashBoxScreen {
     if (!this.reason().trim()) {
       reasons.push('cashBox.noReason');
     }
+    if (this.type() === 'withdrawal') {
+      const destination = this.destination();
+      if (!destination) {
+        reasons.push('cashBox.noDestination');
+      } else if (destination === 'bank' && !this.bankAccountId()) {
+        reasons.push('cashBox.noBankAccount');
+      } else if (destination === 'other' && !this.description().trim()) {
+        reasons.push('cashBox.noDescription');
+      }
+    }
     if (!this.authService.user()) {
       reasons.push('cashBox.noUser');
     }
@@ -130,6 +167,19 @@ export class CashBoxScreen {
     this.cashSessionService.refreshCurrent(this.authService.user()?.uid ?? '').subscribe();
     this.cargarTurnoDelEquipo();
     this.load();
+    this.cashMovementService.destinationBankAccounts().subscribe((accounts) => {
+      this.bankAccounts.set(accounts);
+      // Con una sola cuenta (hoy, Mercado Pago) no hay nada que elegir.
+      if (accounts.length === 1 && !this.bankAccountId()) {
+        this.bankAccountId.set(accounts[0].id);
+      }
+    });
+  }
+
+  /** El último destino usado, salvo `owner` para quien no es admin. */
+  private initialDestination(): CashWithdrawalDestination | null {
+    const last = readLastDestination();
+    return last === 'owner' && !this.authService.isAdmin() ? null : last;
   }
 
   private cargarTurnoDelEquipo(): void {
@@ -197,6 +247,10 @@ export class CashBoxScreen {
       return;
     }
     const cashSessionId = this.turnoDelEquipo()?.id ?? null;
+    const destination = this.type() === 'withdrawal' ? this.destination() : null;
+    const account = destination === 'bank'
+      ? this.bankAccounts().find((item) => item.id === this.bankAccountId())
+      : undefined;
     this.saving.set(true);
     this.cashMovementService
       .create(cashSessionId, {
@@ -205,6 +259,11 @@ export class CashBoxScreen {
         reason: this.reason().trim(),
         createdBy: user.uid,
         createdByLabel: this.authService.profile()?.email ?? undefined,
+        ...(destination ? { destination } : {}),
+        ...(destination === 'bank' && account
+          ? { bankAccountId: account.id, bankAccountName: account.name }
+          : {}),
+        ...(destination === 'other' ? { description: this.description().trim() } : {}),
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
@@ -212,8 +271,12 @@ export class CashBoxScreen {
           this.notifications.success(
             this.translate.instant(cashSessionId ? 'cashBox.savedToShift' : 'cashBox.savedToBox'),
           );
+          if (destination) {
+            localStorage.setItem(LAST_DESTINATION_KEY, destination);
+          }
           this.amount.set(null);
           this.reason.set('');
+          this.description.set('');
           this.load(true);
         },
         error: () => this.notifications.error(this.translate.instant('cashBox.saveError')),

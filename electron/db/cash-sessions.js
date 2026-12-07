@@ -87,6 +87,9 @@ function buildSummary(openingAmount, sales, movements) {
 
   // Desglose de los retiros por pago a proveedor (SPEC 72); el esperado no cambia.
   let supplierPayments = 0;
+  // Retiros por destino (SPEC 73); solo si el turno tuvo alguno con destino.
+  const byDestination = { owner: 0, bank: 0, other: 0 };
+  let sawDestination = false;
   const movementTotals = {
     deposits: emptyMovement(),
     withdrawals: emptyMovement(),
@@ -100,6 +103,10 @@ function buildSummary(openingAmount, sales, movements) {
     }
     if (movement.supplierPaymentMethod === 'cash' && movement.type === 'withdrawal') {
       supplierPayments += movement.amount;
+    }
+    if (movement.type === 'withdrawal' && byDestination[movement.destination] !== undefined) {
+      byDestination[movement.destination] += movement.amount;
+      sawDestination = true;
     }
     if (movement.type === 'deposit') {
       movementTotals.deposits.count += 1;
@@ -136,6 +143,15 @@ function buildSummary(openingAmount, sales, movements) {
       grandTotal: round(grandTotal),
       cashInDrawer,
       ...(supplierPayments ? { supplierPayments: round(supplierPayments) } : {}),
+      ...(sawDestination
+        ? {
+            withdrawalsByDestination: {
+              owner: round(byDestination.owner),
+              bank: round(byDestination.bank),
+              other: round(byDestination.other),
+            },
+          }
+        : {}),
       // Se omite si el turno no vio servicios: una farmacia que no los usa no
       // debe encontrarse un bloque vacío en su corte.
       ...(services.count || services.voidedCount ? { services } : {}),

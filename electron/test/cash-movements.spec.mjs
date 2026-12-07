@@ -504,3 +504,36 @@ describe('pago a proveedor desde la caja (SPEC 72)', () => {
       .rejects.toThrow(/mayor a cero/);
   });
 });
+
+describe('retiros con destino (SPEC 73)', () => {
+  const retiro = (overrides = {}) => ({
+    type: 'withdrawal', amount: 100, reason: 'Retiro', createdBy: CAJERO, ...overrides,
+  });
+
+  it('guarda el destino, viaja en la cola y sale en el desglose del corte', async () => {
+    await addMovement(prisma, turno.id, retiro({
+      destination: 'bank', bankAccountId: 'cta-1', bankAccountName: 'Mercado Pago',
+    }));
+    await addMovement(prisma, turno.id, retiro({
+      amount: 40, destination: 'other', description: 'Pago de garrafón',
+    }));
+    const cola = (await listForSession(prisma, turno.id)).find((m) => m.destination === 'bank');
+    expect(cola).toMatchObject({ destination: 'bank', bankAccountId: 'cta-1', bankAccountName: 'Mercado Pago' });
+
+    const { expectedCashAmount, summary } = await cashSessions.getLiveSummary(prisma, turno.id);
+    expect(expectedCashAmount).toBe(360);
+    expect(summary.withdrawalsByDestination).toEqual({ owner: 0, bank: 100, other: 40 });
+  });
+
+  it('valida cuenta en bank, descripción en other y un destino conocido', async () => {
+    await expect(addMovement(prisma, turno.id, retiro({ destination: 'bank' }))).rejects.toThrow(/cuenta/);
+    await expect(addMovement(prisma, turno.id, retiro({ destination: 'other' }))).rejects.toThrow(/Describe/);
+    await expect(addMovement(prisma, turno.id, retiro({ destination: 'x' }))).rejects.toThrow(/destino/);
+  });
+
+  it('un retiro sin destino (anterior a SPEC 73) no trae desglose', async () => {
+    await addMovement(prisma, turno.id, retiro());
+    const { summary } = await cashSessions.getLiveSummary(prisma, turno.id);
+    expect(summary.withdrawalsByDestination).toBeUndefined();
+  });
+});

@@ -31,6 +31,23 @@ import { PushOwner } from '../../../core/sync/push-owner';
  * `remoteId` — por eso `SyncScheduler` corre `CashSessionService.flushQueueAsync()`
  * ANTES que este servicio.
  */
+/** Cuenta destino de un retiro `bank` (SPEC 73): solo lo que pinta el selector. */
+export interface DestinationBankAccount {
+  id: string;
+  name: string;
+}
+
+const BANK_ACCOUNTS_CACHE_KEY = 'farmajyv.cashBox.bankAccounts';
+
+function readCachedBankAccounts(): DestinationBankAccount[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(BANK_ACCOUNTS_CACHE_KEY) ?? '[]');
+    return Array.isArray(parsed) ? (parsed as DestinationBankAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class CashMovementService {
   private readonly http = inject(HttpClient);
@@ -140,6 +157,22 @@ export class CashMovementService {
           };
         }),
       );
+  }
+
+  /**
+   * Cuentas a las que se puede depositar un retiro (SPEC 73). La última lista
+   * buena queda en `localStorage`: sin red el cajero sigue eligiendo cuenta.
+   */
+  destinationBankAccounts(): Observable<DestinationBankAccount[]> {
+    return this.http.get<unknown>(`${this.apiUrl}/cash-sessions/bank-accounts`).pipe(
+      map((response) => {
+        const accounts = (unwrapEntity<DestinationBankAccount[] | null>(response) ?? [])
+          .map(({ id, name }) => ({ id, name }));
+        localStorage.setItem(BANK_ACCOUNTS_CACHE_KEY, JSON.stringify(accounts));
+        return accounts;
+      }),
+      catchError(() => of(readCachedBankAccounts())),
+    );
   }
 
   /**
@@ -279,6 +312,19 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
     if (item.supplierInvoiceId) {
       return this.pushSupplierPayment(item);
     }
+    // Destino del retiro (SPEC 73): un retiro capturado antes de la migración
+    // no lo trae y sube sin él ni versión, para que el backend lo trate como de
+    // un POS anterior (lo guarda como `other`) y no trabe la cola con un 400.
+    const legacyWithdrawal = item.type === 'withdrawal' && !item.destination;
+    const version = item.appVersion && !legacyWithdrawal ? { appVersion: item.appVersion } : {};
+    const destination = item.type === 'withdrawal' && item.destination
+      ? {
+          destination: item.destination,
+          ...(item.destination === 'bank' && item.bankAccountId
+            ? { bankAccountId: item.bankAccountId }
+            : {}),
+        }
+      : {};
     const request$ = item.cashSessionRemoteId
       ? this.http.post<unknown>(
           `${this.apiUrl}/cash-sessions/${item.cashSessionRemoteId}/movements`,
@@ -288,13 +334,17 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
             reason: item.reason,
             ...(item.category ? { category: item.category } : {}),
             ...(item.description ? { description: item.description } : {}),
-            ...(item.appVersion ? { appVersion: item.appVersion } : {}),
+            ...destination,
+            ...version,
           },
         )
       : this.http.post<unknown>(`${this.apiUrl}/cash-sessions/movements`, {
           type: item.type,
           amount: item.amount,
           reason: item.reason,
+          ...(item.description ? { description: item.description } : {}),
+          ...destination,
+          ...version,
         });
 
     return request$

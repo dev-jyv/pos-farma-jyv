@@ -49,6 +49,16 @@
           <span>{{ summary().supplierPayments | currency: 'MXN':'symbol-narrow':'1.2-2' }}</span>
         </div>
       }
+      @if (summary().withdrawalsByDestination; as byDestination) {
+        @for (key of destinationKeys; track key) {
+          @if (byDestination[key]) {
+            <div class="row">
+              <span>&nbsp;&nbsp;{{ 'ticket.cut.withdrawalsByDestination.' + key | translate }}</span>
+              <span>{{ byDestination[key] | currency: 'MXN':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+          }
+        }
+      }
     }
     @if (summary().movements.expenses.count > 0) {
       <div class="row">

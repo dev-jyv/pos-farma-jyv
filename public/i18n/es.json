@@ -859,7 +859,12 @@
     "openingCountedNoClose": "Este equipo no tiene cierres previos: captura el efectivo con el que abres.",
     "clockBlockedOpen": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de abrir el turno (hora del servidor: {{serverTime}}).",
     "clockBlockedClose": "El reloj de esta caja está desfasado {{minutes}} min. Corrige la fecha y hora del equipo antes de cerrar el turno (hora del servidor: {{serverTime}}).",
-    "supplierPayments": "Pagos a proveedor"
+    "supplierPayments": "Pagos a proveedor",
+    "withdrawalsByDestination": {
+      "owner": "A socio",
+      "bank": "A banco",
+      "other": "Otros"
+    }
   },
   "checkout": {
     "activatePdv": "Activar PDV",
@@ -1248,7 +1253,21 @@
     "savedToBox": "Movimiento registrado en la caja de la farmacia.",
     "saveError": "No se pudo registrar el movimiento.",
     "loadError": "No se pudo leer el saldo de la caja.",
-    "shiftOwner": "Turno de"
+    "shiftOwner": "Turno de",
+    "destination": {
+      "label": "Destino del retiro",
+      "placeholder": "Elige a dónde va el dinero",
+      "owner": "Socio (retiro del dueño)",
+      "bank": "Depósito a cuenta",
+      "other": "Otro",
+      "bankAccount": "Cuenta",
+      "bankPlaceholder": "Elige la cuenta",
+      "noBankAccounts": "No hay cuentas activas",
+      "description": "¿A dónde fue el dinero?"
+    },
+    "noDestination": "Elige el destino del retiro.",
+    "noBankAccount": "Elige la cuenta a la que se depositó.",
+    "noDescription": "Describe a dónde fue el dinero."
   },
   "pendingUpload": {
     "count": "{{count}} sin subir",
@@ -1377,7 +1396,12 @@
       "servicesVoided": "Anulados",
       "servicesTotal": "Total servicios",
       "commissions": "Comisiones generadas",
-      "supplierPayments": "Pagos a proveedor"
+      "supplierPayments": "Pagos a proveedor",
+      "withdrawalsByDestination": {
+        "owner": "A socio",
+        "bank": "A banco",
+        "other": "Otros"
+      }
     },
     "boxes": "{{boxes}} cajas × {{piecesPerBox}} pzas",
     "boxOne": "{{boxes}} caja × {{piecesPerBox}} pzas"

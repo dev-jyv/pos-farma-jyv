@@ -418,6 +418,13 @@ model CashMovement {
   supplierReference     String?
   /// Llave de idempotencia del abono: el reintento no lo duplica.
   idempotencyKey        String?
+  /// Destino del retiro (SPEC 73): 'owner' | 'bank' | 'other'. Null en los
+  /// demás movimientos y en los retiros anteriores a SPEC 73.
+  destination           String?
+  /// Cuenta del servidor a la que se depositó (destino 'bank').
+  bankAccountId         String?
+  /// Nombre de la cuenta al capturar, para mostrarlo sin red.
+  bankAccountName       String?
 
   @@index([cashSessionId])
   @@index([pendingPush])

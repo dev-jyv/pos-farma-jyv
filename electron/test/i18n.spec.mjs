@@ -99,7 +99,10 @@ describe('llaves y código', () => {
    * en la fuente y por eso se declaran aquí a mano: si se quitara este listado,
    * la prueba de huérfanas las señalaría en falso.
    */
-  const PREFIJOS_DINAMICOS = ['payment.', 'history.movement.', 'directCharge.status.', 'sync.blocked.'];
+  const PREFIJOS_DINAMICOS = ['payment.', 'history.movement.', 'directCharge.status.', 'sync.blocked.',
+    // SPEC 73: destino del retiro, por valor (`'...destination.' + key`).
+    'cashBox.destination.owner', 'cashBox.destination.other',
+    'cashCut.withdrawalsByDestination.', 'ticket.cut.withdrawalsByDestination.'];
 
   it('no hay llaves definidas que nadie use', () => {
     const huerfanas = [...es.keys()].filter(

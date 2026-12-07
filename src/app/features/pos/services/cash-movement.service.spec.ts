@@ -183,6 +183,39 @@ describe('CashMovementService (local-first)', () => {
       expect(cashMovements.markSynced).toHaveBeenCalledWith('mov-9', 'remote-mov-9');
     });
 
+    it('un retiro con destino sube destino, cuenta y versión (SPEC 73)', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          id: 'mov-7', cashSessionRemoteId: null, type: 'withdrawal', amount: 300, reason: 'Depósito',
+          destination: 'bank', bankAccountId: 'cta-1', bankAccountName: 'MP', appVersion: '1.2.0',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${BASE}/movements`);
+      expect(request.request.body).toEqual({
+        type: 'withdrawal', amount: 300, reason: 'Depósito',
+        destination: 'bank', bankAccountId: 'cta-1', appVersion: '1.2.0',
+      });
+      request.flush({ data: { id: 'r-7' } });
+    });
+
+    it('un retiro anterior a SPEC 73 sube sin versión: el backend lo toma como other', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          id: 'mov-8', cashSessionRemoteId: 'remote-1', type: 'withdrawal', amount: 30, reason: 'Viejo',
+          appVersion: '1.2.0',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${BASE}/remote-1/movements`);
+      expect(request.request.body).toEqual({ type: 'withdrawal', amount: 30, reason: 'Viejo' });
+      request.flush({ data: {} });
+    });
+
     it('omite category/description cuando no aplican (depósito)', async () => {
       cashMovements.getPendingPush.mockResolvedValue([
         { id: 'mov-2', cashSessionRemoteId: 'remote-1', type: 'deposit', amount: 50, reason: 'Fondo extra' },

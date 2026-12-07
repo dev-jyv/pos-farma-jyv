@@ -81,6 +81,64 @@
           />
         </div>
 
+        @if (type() === 'withdrawal') {
+          <!-- SPEC 73: en un retiro el destino es el primer dato; queda el último usado. -->
+          <div class="flex flex-col gap-1">
+            <span id="cash-box-destination-label" class="text-sm font-medium text-slate-700">
+              {{ 'cashBox.destination.label' | translate }}
+            </span>
+            <p-select
+              ariaLabelledBy="cash-box-destination-label"
+              name="cashBoxDestination"
+              data-testid="cash-box-destination"
+              [options]="destinationOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="'cashBox.destination.placeholder' | translate"
+              [ngModel]="destination()"
+              (ngModelChange)="destination.set($event)"
+              styleClass="w-full"
+            />
+          </div>
+
+          @if (destination() === 'bank') {
+            <div class="flex flex-col gap-1">
+              <span id="cash-box-bank-label" class="text-sm font-medium text-slate-700">
+                {{ 'cashBox.destination.bankAccount' | translate }}
+              </span>
+              <p-select
+                ariaLabelledBy="cash-box-bank-label"
+                name="cashBoxBankAccount"
+                [options]="bankAccounts()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'cashBox.destination.bankPlaceholder' | translate"
+                [emptyMessage]="'cashBox.destination.noBankAccounts' | translate"
+                [ngModel]="bankAccountId()"
+                (ngModelChange)="bankAccountId.set($event)"
+                styleClass="w-full"
+              />
+            </div>
+          }
+
+          @if (destination() === 'other') {
+            <div class="flex flex-col gap-1">
+              <label for="cash-box-description" class="text-sm font-medium text-slate-700">
+                {{ 'cashBox.destination.description' | translate }}
+              </label>
+              <input
+                pInputText
+                id="cash-box-description"
+                name="cashBoxDescription"
+                class="w-full"
+                maxlength="300"
+                [ngModel]="description()"
+                (ngModelChange)="description.set($event ?? '')"
+              />
+            </div>
+          }
+        }
+
         <div class="flex flex-col gap-1">
           <label for="cash-box-amount" class="text-sm font-medium text-slate-700">
             {{ 'cashBox.amount' | translate }}
@@ -198,7 +256,17 @@
               <td class="text-right tabular-nums text-sm">
                 ${{ movement.amount | number: '1.2-2' }}
               </td>
-              <td class="text-sm text-slate-700">{{ movement.reason }}</td>
+              <td class="text-sm text-slate-700">
+                {{ movement.reason }}
+                @if (movement.destination) {
+                  <span class="block text-xs text-slate-500">
+                    {{ 'cashBox.destination.' + movement.destination | translate }}
+                    @if (movement.bankAccountName) {
+                      · {{ movement.bankAccountName }}
+                    }
+                  </span>
+                }
+              </td>
               <td class="text-sm text-slate-500">{{ movement.createdByLabel ?? movement.createdBy }}</td>
             </tr>
           </ng-template>

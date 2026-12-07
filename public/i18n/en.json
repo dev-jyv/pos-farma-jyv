@@ -520,7 +520,12 @@
     "openingCountedNoClose": "This device has no previous closes: enter the cash you are opening with.",
     "clockBlockedOpen": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before opening the shift (server time: {{serverTime}}).",
     "clockBlockedClose": "This register's clock is off by {{minutes}} min. Fix the computer's date and time before closing the shift (server time: {{serverTime}}).",
-    "supplierPayments": "Supplier payments"
+    "supplierPayments": "Supplier payments",
+    "withdrawalsByDestination": {
+      "owner": "To owner",
+      "bank": "To bank",
+      "other": "Other"
+    }
   },
   "checkout": {
     "activatePdv": "Activate PDV",
@@ -1248,7 +1253,21 @@
     "savedToBox": "Movement recorded in the pharmacy cash box.",
     "saveError": "Could not record the movement.",
     "loadError": "Could not read the cash box balance.",
-    "shiftOwner": "Shift of"
+    "shiftOwner": "Shift of",
+    "destination": {
+      "label": "Withdrawal destination",
+      "placeholder": "Choose where the money goes",
+      "owner": "Owner (partner withdrawal)",
+      "bank": "Bank deposit",
+      "other": "Other",
+      "bankAccount": "Account",
+      "bankPlaceholder": "Choose the account",
+      "noBankAccounts": "No active accounts",
+      "description": "Where did the money go?"
+    },
+    "noDestination": "Choose the withdrawal destination.",
+    "noBankAccount": "Choose the account it was deposited to.",
+    "noDescription": "Describe where the money went."
   },
   "pendingUpload": {
     "count": "{{count}} not uploaded",
@@ -1377,7 +1396,12 @@
       "servicesVoided": "Voided",
       "servicesTotal": "Services total",
       "commissions": "Commissions earned",
-      "supplierPayments": "Supplier payments"
+      "supplierPayments": "Supplier payments",
+      "withdrawalsByDestination": {
+        "owner": "To owner",
+        "bank": "To bank",
+        "other": "Other"
+      }
     },
     "boxes": "{{boxes}} boxes × {{piecesPerBox}} pcs",
     "boxOne": "{{boxes}} box × {{piecesPerBox}} pcs"

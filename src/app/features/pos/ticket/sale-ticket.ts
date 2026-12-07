@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { CashSessionSummary, PaymentMethod, Sale, SaleItem, isSaleProductItem } from '../../../shared/models';
+import { CashSessionSummary, CashWithdrawalDestination, PaymentMethod, Sale, SaleItem, isSaleProductItem } from '../../../shared/models';
 import { CONTROLLED_GROUP_RULES } from '../../../shared/utils/controlled';
 import { environment } from '../../../../environments/environment';
 
@@ -115,4 +115,6 @@ export class CashCutTicket {
   readonly methods: { key: PaymentMethod; label: string }[] = (Object.keys(METHOD_LABELS) as PaymentMethod[]).map(
     (key) => ({ key, label: METHOD_LABELS[key] }),
   );
+  /** Orden del desglose de retiros por destino (SPEC 73). */
+  readonly destinationKeys: CashWithdrawalDestination[] = ['owner', 'bank', 'other'];
 }
