@@ -6,6 +6,21 @@ Guía para Claude Code al trabajar en este repositorio.
 
 FarmaJyV Venta: punto de venta (POS) de escritorio para FarmaJyV, construido con Angular 22 + Electron. Comparte backend (Firestore + API REST) con `farma-jyv-admin`. UI en español (i18n default `es`).
 
+## Revisión obligatoria antes de cada commit
+
+Aplica a todo el ecosistema FarmaJyV: backend, POS, admin y clínica.
+
+Antes de **cada** commit, y antes de abrir o actualizar un PR:
+
+1. Corre `/code-review high` sobre el diff. Corrige los hallazgos reales; si descartas uno, di por qué.
+2. Corre `/security-audit` en modo revisión enfocada sobre el mismo diff, no la auditoría completa del repo. Corrige lo que encuentre.
+3. En la descripción del PR, agrega una sección **«Revisión»** con:
+   - lo que dio cada herramienta;
+   - lo que se corrigió y lo que se descartó, con su razón;
+   - «sin hallazgos» cuando no hubo.
+
+Un PR se fusiona solo con las dos revisiones hechas, sin hallazgos pendientes y con CI en verde.
+
 ## Comandos
 
 - `npm start` / `ng serve` — servidor dev en `localhost:4400` con la configuración `development` (ver § Entornos: hoy apunta TEMPORALMENTE a producción)
