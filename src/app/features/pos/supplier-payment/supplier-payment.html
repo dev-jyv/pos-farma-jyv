@@ -16,8 +16,7 @@
           optionLabel="label"
           optionValue="value"
           [filter]="true"
-          [ngModel]="supplierId()"
-          (ngModelChange)="selectSupplier($event)"
+          [formControl]="form.controls.supplierId"
           [placeholder]="'supplierPayment.supplierPlaceholder' | translate"
           styleClass="w-full"
         />
@@ -59,7 +58,7 @@
       }
     </div>
 
-    <form (ngSubmit)="confirm()" class="flex max-w-md flex-col gap-4">
+    <form [formGroup]="form" (ngSubmit)="confirm()" class="flex max-w-md flex-col gap-4">
       <fieldset class="flex flex-col gap-2">
         <legend class="text-sm font-medium text-slate-700">{{ 'supplierPayment.method' | translate }}</legend>
         <div class="flex gap-2">
@@ -67,13 +66,13 @@
             type="button"
             [label]="'supplierPayment.methodCash' | translate"
             [outlined]="method() !== 'cash'"
-            (onClick)="method.set('cash')"
+            (onClick)="setMethod('cash')"
           />
           <p-button
             type="button"
             [label]="'supplierPayment.methodCard' | translate"
             [outlined]="method() !== 'card'"
-            (onClick)="method.set('card')"
+            (onClick)="setMethod('card')"
           />
         </div>
       </fieldset>
@@ -84,13 +83,11 @@
         </label>
         <p-inputnumber
           inputId="spay-amount"
-          name="spayAmount"
+          formControlName="amount"
           mode="currency"
           currency="MXN"
           locale="es-MX"
           [min]="0"
-          [ngModel]="amount()"
-          (ngModelChange)="amount.set($event)"
           styleClass="w-full"
           inputStyleClass="w-full text-right"
         />
@@ -108,10 +105,8 @@
         <input
           pInputText
           id="spay-reference"
-          name="spayReference"
+          formControlName="reference"
           maxlength="120"
-          [ngModel]="reference()"
-          (ngModelChange)="reference.set($event)"
         />
       </div>
 

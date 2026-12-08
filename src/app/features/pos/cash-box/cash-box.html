@@ -243,7 +243,12 @@
                     <span class="text-emerald-700">{{ 'cashBox.typeDeposit' | translate }}</span>
                   }
                   @case ('withdrawal') {
-                    <span class="text-red-700">{{ 'cashBox.typeWithdrawal' | translate }}</span>
+                    @if (movement.supplierPaymentMethod === 'card') {
+                      <!-- SPEC 72: con tarjeta no salió efectivo del cajón. -->
+                      <span class="text-slate-600">{{ 'cashBox.typeSupplierCard' | translate }}</span>
+                    } @else {
+                      <span class="text-red-700">{{ 'cashBox.typeWithdrawal' | translate }}</span>
+                    }
                   }
                   @default {
                     <span class="text-slate-600">{{ 'cashBox.typeExpense' | translate }}</span>

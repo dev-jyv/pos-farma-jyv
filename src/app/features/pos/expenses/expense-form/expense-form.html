@@ -43,6 +43,7 @@
           [options]="categoryOptions()"
           optionLabel="label"
           optionValue="value"
+          optionDisabled="disabled"
           [ngModel]="category()"
           (ngModelChange)="category.set($event)"
           [placeholder]="'expenses.categoryPlaceholder' | translate"

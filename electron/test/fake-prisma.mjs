@@ -161,11 +161,14 @@ function createModel(db, name, defaults) {
       const found = model.rows.find((row) => matchesKey(row, where));
       return found ? model.attachIncludes({ ...found }, include) : null;
     },
-    async findMany({ where, orderBy, include, take, skip = 0 } = {}) {
+    async findMany({ where, orderBy, include, select, take, skip = 0 } = {}) {
       const ordered = sortRows(model.rows.filter((row) => matchesWhere(row, where, db)), orderBy).slice(skip);
       const rows = take ? ordered.slice(0, take) : ordered;
       return rows.map((row) => {
-        const copy = { ...row };
+        // `select` recorta como Prisma real: un campo olvidado llega `undefined`.
+        const copy = select
+          ? Object.fromEntries(Object.keys(select).filter((key) => select[key]).map((key) => [key, row[key]]))
+          : { ...row };
         if (include?.cashSession) {
           const parent = db.cashSession.rows.find((session) => session.id === row.cashSessionId);
           copy.cashSession = parent ? { remoteId: parent.remoteId ?? null } : null;

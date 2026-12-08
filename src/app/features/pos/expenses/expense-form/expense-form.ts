@@ -84,11 +84,20 @@ export class ExpenseForm {
    * `currentLang()`: así el rótulo **sí** se recalcula si cambia el idioma, que
    * es lo que fallaría si `instant()` se llamara una sola vez en el campo.
    */
-  readonly categoryOptions = computed<{ label: string; value: ExpenseCategory }[]>(() => {
+  readonly categoryOptions = computed<
+    { label: string; value: ExpenseCategory; disabled?: boolean }[]
+  >(() => {
     this.translate.currentLang();
-    return CAPTURABLE_EXPENSE_CATEGORIES.map((value) => ({
+    // Un gasto «Proveedor» viejo se corrige sin perder su categoría: se muestra,
+    // pero no se puede volver a elegir (SPEC 72).
+    const legacy = this.editing()?.category === 'supplier';
+    const values: ExpenseCategory[] = legacy
+      ? [...CAPTURABLE_EXPENSE_CATEGORIES, 'supplier']
+      : [...CAPTURABLE_EXPENSE_CATEGORIES];
+    return values.map((value) => ({
       label: this.translate.instant(expenseCategoryKey(value)) as string,
       value,
+      ...(value === 'supplier' ? { disabled: true } : {}),
     }));
   });
 

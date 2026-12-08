@@ -113,6 +113,10 @@
         "title": "Motivo no reconocido",
         "explanationGoods": "Lee el detalle de abajo y avisa al administrador antes de descartar: la mercancía ya está en esta caja y el servidor no la conoce.",
         "explanation": "Lee el detalle de abajo y avisa al administrador antes de descartar: puede ser dinero ya cobrado."
+      },
+      "supplierPaymentHalfDone": {
+        "title": "El abono al proveedor pudo quedar registrado",
+        "explanation": "Un intento anterior no terminó y el servidor no acepta el abono otra vez: pudo haberse registrado. No se puede descartar. Avisa al administrador para que revise la factura en el panel."
       }
     }
   },
@@ -1267,7 +1271,8 @@
     },
     "noDestination": "Elige el destino del retiro.",
     "noBankAccount": "Elige la cuenta a la que se depositó.",
-    "noDescription": "Describe a dónde fue el dinero."
+    "noDescription": "Describe a dónde fue el dinero.",
+    "typeSupplierCard": "Pago a proveedor (tarjeta)"
   },
   "pendingUpload": {
     "count": "{{count}} sin subir",

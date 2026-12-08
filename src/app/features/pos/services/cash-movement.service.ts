@@ -5,6 +5,7 @@ import { EMPTY, Observable, catchError, concatMap, defaultIfEmpty, finalize, las
 import {
   ApiListMeta,
   getApiErrorMessage,
+  getApiErrorStatus,
   unwrapEntity,
   toDate,
   unwrapListWithMeta,
@@ -17,6 +18,18 @@ import {
 import { CashMovement, CashMovementType, ExpenseCategory } from '../../../shared/models';
 import { environment } from '../../../../environments/environment';
 import { PushOwner } from '../../../core/sync/push-owner';
+import { syncFailureFromError } from '../../../core/sync/sync-error-codes';
+import { deviceIdReader } from '../../../core/electron/device-id';
+
+/**
+ * Marca local (no es código del servidor) del abono que quedó a medias: el
+ * panel lo explica como «revisa la factura» y no deja descartarlo
+ * (`electron/db/blocked-diagnosis.js`, `cash-movements.js#discard`).
+ */
+export const SUPPLIER_PAYMENT_AMBIGUOUS = 'SUPPLIER_PAYMENT_AMBIGUOUS';
+
+/** Intentos con 409 sin código antes de dar el abono por «a medias». */
+const AMBIGUOUS_RETRIES = 3;
 
 /**
  * Depósitos, retiros y gastos de un turno — local-first, igual patrón que
@@ -50,6 +63,9 @@ function readCachedBankAccounts(): DestinationBankAccount[] {
 
 @Injectable({ providedIn: 'root' })
 export class CashMovementService {
+  private readonly deviceId = deviceIdReader();
+  /** 409 sin código por abono (SPEC 72), en memoria: ver `pushSupplierPayment`. */
+  private readonly ambiguousAttempts = new Map<string, number>();
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
 
@@ -375,21 +391,43 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
     if (cash && !item.cashSessionRemoteId) {
       return EMPTY;
     }
-    return this.http
-      .post<unknown>(`${this.apiUrl}/invoices/${item.supplierInvoiceId}/payments`, {
-        amount: item.amount,
-        paymentMethod: item.supplierPaymentMethod,
-        ...(cash ? { cashSessionId: item.cashSessionRemoteId } : {}),
-        ...(item.supplierReference ? { reference: item.supplierReference } : {}),
-        ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
-        offline: true,
-      })
+    return from(this.deviceId())
       .pipe(
+        switchMap((deviceId) =>
+          this.http.post<unknown>(`${this.apiUrl}/invoices/${item.supplierInvoiceId}/payments`, {
+            amount: item.amount,
+            paymentMethod: item.supplierPaymentMethod,
+            ...(cash ? { cashSessionId: item.cashSessionRemoteId } : {}),
+            ...(item.supplierReference ? { reference: item.supplierReference } : {}),
+            ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
+            // Llave por equipo (SPEC 54): el reintento de otro cajero es el mismo abono.
+            ...(deviceId ? { deviceId } : {}),
+            offline: true,
+          }),
+        ),
         switchMap((response) => {
           const payment = unwrapEntity<{ id?: string } | null>(response);
           return from(this.api().markSynced(item.id, payment?.id ?? null));
         }),
         catchError((error: unknown) => {
+          // 409 sin código = la llave quedó reservada por un intento que pudo
+          // registrar el abono: no se reintenta a ciegas ni se deja descartar;
+          // alguien revisa la factura. Un 409 con código (`SESSION_CLOSED`) es
+          // un rechazo normal.
+          if (getApiErrorStatus(error) === 409 && !syncFailureFromError(error).rawCode) {
+            // El mismo 409 sale mientras otro intento aún escribe: unos cuantos
+            // reintentos antes de bloquear.
+            const attempts = (this.ambiguousAttempts.get(item.id) ?? 0) + 1;
+            this.ambiguousAttempts.set(item.id, attempts);
+            if (attempts < AMBIGUOUS_RETRIES) {
+              return EMPTY;
+            }
+            this.ambiguousAttempts.delete(item.id);
+            return from(this.api().markPushFailed(
+              item.id,
+              `${getApiErrorMessage(error)} [${SUPPLIER_PAYMENT_AMBIGUOUS}]`,
+            ));
+          }
           if (this.isPermanentFailure(error)) {
             return from(this.api().markPushFailed(item.id, getApiErrorMessage(error)));
           }

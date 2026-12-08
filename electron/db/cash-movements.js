@@ -293,7 +293,7 @@ const TURNO_YA_CERRADO =
  * tiempo, y de que suban antes se encarga el orden de `SyncScheduler`.
  */
 async function bloquearLosDeTurnoCerrado(prisma, ownerUid) {
-  const condenados = await prisma.cashMovement.findMany({
+  const candidatos = await prisma.cashMovement.findMany({
     where: {
       pendingPush: true,
       pushError: null,
@@ -305,9 +305,12 @@ async function bloquearLosDeTurnoCerrado(prisma, ownerUid) {
         closePushError: null,
       },
     },
-    select: { id: true },
+    select: { id: true, supplierPaymentMethod: true },
   });
 
+  // El pago a proveedor con tarjeta (SPEC 72) no va al turno: sube sin
+  // `cashSessionId` y el turno cerrado no lo rechaza.
+  const condenados = candidatos.filter((row) => row.supplierPaymentMethod !== 'card');
   for (const row of condenados) {
     await prisma.cashMovement.updateMany({
       where: { id: row.id },
@@ -331,8 +334,9 @@ async function bloquearLosDeTurnoCerrado(prisma, ownerUid) {
  */
 async function assertPushable(prisma, id) {
   const row = await prisma.cashMovement.findUnique({ where: { id } });
-  if (!row || !row.cashSessionId) {
-    // Sin turno padre (caja de la farmacia) no hay nada que se pueda cerrar.
+  if (!row || !row.cashSessionId || row.supplierPaymentMethod === 'card') {
+    // Sin turno padre (caja de la farmacia) no hay nada que se pueda cerrar; el
+    // pago a proveedor con tarjeta (SPEC 72) sube sin turno.
     return true;
   }
   const turno = await prisma.cashSession.findUnique({ where: { id: row.cashSessionId } });
@@ -349,6 +353,16 @@ async function assertPushable(prisma, id) {
   return false;
 }
 
+/**
+ * Estampa la versión de la app al **enviar** (SPEC 72). Un gasto `supplier`
+ * solo pudo capturarse en una versión que aún lo ofrecía, así que viaja sin
+ * versión, como de un POS anterior: estampar la actual haría que el backend
+ * rechazara un gasto capturado antes de actualizar.
+ */
+function withAppVersion(movement, appVersion) {
+  return movement.category === 'supplier' ? movement : { ...movement, appVersion };
+}
+
 /** `ownerUid`: solo los movimientos de ese cajero (ver `ownerFilter` en cash-sessions). */
 async function getPendingPush(prisma, { ownerUid } = {}) {
   // Antes de entregar la cola: lo que ya no puede subir sale de ella.
@@ -358,7 +372,12 @@ async function getPendingPush(prisma, { ownerUid } = {}) {
     where: {
       pendingPush: true,
       pushError: null,
-      OR: [{ cashSessionId: null }, { cashSession: { remoteId: { not: null } } }],
+      // El pago a proveedor con tarjeta (SPEC 72) sube sin turno: no espera su `remoteId`.
+      OR: [
+        { cashSessionId: null },
+        { cashSession: { remoteId: { not: null } } },
+        { supplierPaymentMethod: 'card' },
+      ],
       ...(ownerUid ? { createdBy: ownerUid } : {}),
     },
     include: { cashSession: { select: { remoteId: true } } },
@@ -391,6 +410,11 @@ async function discard(prisma, id) {
   // sin fila local para `markSynced`.
   if (!row.pushError) {
     throw new Error('Solo se pueden descartar movimientos rechazados');
+  }
+  // SPEC 72: el abono pudo quedar registrado en el servidor; borrarlo aquí
+  // escondería un pago real. Se resuelve revisando la factura.
+  if (row.pushError.endsWith('[SUPPLIER_PAYMENT_AMBIGUOUS]')) {
+    throw new Error('El abono pudo registrarse en el servidor: revisa la factura antes de descartarlo');
   }
   await prisma.cashMovement.delete({ where: { id } });
 }
@@ -431,6 +455,7 @@ module.exports = {
   toCashMovementDto,
   addMovement,
   addSupplierPayment,
+  withAppVersion,
   listForSession,
   listAllLocal,
   countAllLocal,

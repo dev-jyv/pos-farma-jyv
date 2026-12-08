@@ -308,6 +308,7 @@ export type BlockedCode =
   | 'anulacion-rechazada'
   | 'catalogo-en-conflicto'
   | 'producto-duplicado'
+  | 'abono-a-medias'
   | 'desconocido';
 
 export interface BlockedDiagnosis {

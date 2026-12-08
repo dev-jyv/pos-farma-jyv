@@ -566,6 +566,67 @@ describe('CashMovementService (local-first)', () => {
       await flushMicrotasks();
     });
 
+    function pagoPendiente() {
+      return {
+        ...movement({ type: 'withdrawal', category: null, description: null }),
+        cashSessionRemoteId: 'remote-1',
+        supplierInvoiceId: 'fac-1',
+        supplierPaymentMethod: 'cash' as const,
+        idempotencyKey: 'spay-llave-1234',
+      };
+    }
+
+    it('manda el deviceId del equipo para la llave por caja (SPEC 54)', async () => {
+      (window.electronAPI!.getDeviceInfo as ReturnType<typeof vi.fn>)
+        .mockResolvedValue({ id: 'aa:bb:cc', hostname: 'caja-1' });
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body.deviceId).toBe('aa:bb:cc');
+      request.flush({ data: { id: 'abono-1' } });
+      await flushMicrotasks();
+    });
+
+    it('un 409 sin código (abono a medias) reintenta y luego queda bloqueado sin poder descartarse', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      for (let intento = 1; intento <= 3; intento += 1) {
+        service.flushQueue();
+        await flushMicrotasks();
+        http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`).flush(
+          { error: { code: 'CONFLICT', message: 'Este abono ya se está registrando o quedó a medias' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await flushMicrotasks();
+        // Mientras otro intento puede seguir escribiendo, queda pendiente.
+        expect(cashMovements.markPushFailed).toHaveBeenCalledTimes(intento < 3 ? 0 : 1);
+      }
+      expect(cashMovements.markPushFailed).toHaveBeenCalledWith(
+        'mov-1',
+        expect.stringMatching(/\[SUPPLIER_PAYMENT_AMBIGUOUS\]$/),
+      );
+    });
+
+    it('un 409 con código (turno cerrado) es un rechazo normal', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`).flush(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: 'El turno de caja ya está cerrado',
+            details: { code: 'SESSION_CLOSED', retryable: false },
+          },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await flushMicrotasks();
+      expect(cashMovements.markPushFailed).toHaveBeenCalledWith('mov-1', expect.not.stringMatching(/SUPPLIER_PAYMENT_AMBIGUOUS/));
+    });
+
     it('un gasto manda la versión de la caja', async () => {
       cashMovements.getPendingPush.mockResolvedValue([
         { ...movement(), cashSessionRemoteId: 'remote-1', appVersion: '1.2.0' },

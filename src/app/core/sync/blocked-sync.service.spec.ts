@@ -41,6 +41,12 @@ describe('BlockedSyncService', () => {
     expect(build(false).canDiscard(gasto)).toBe(true);
   });
 
+  it('un abono a proveedor a medias no se descarta, ni siendo admin (SPEC 72)', () => {
+    const abono = { ...gasto, diagnosis: { code: 'abono-a-medias' } } as BlockedSyncRecord;
+    expect(build(true).canDiscard(abono)).toBe(false);
+    expect(describeBlocked(abono).title).toBe('sync.blocked.supplierPaymentHalfDone.title');
+  });
+
   it('las ventas rechazadas se piden acotadas al cajero en sesión', async () => {
     const listBlocked = vi.fn().mockResolvedValue([]);
     window.electronAPI = {

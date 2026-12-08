@@ -114,7 +114,7 @@ export const POS_ROUTES: Routes = [
   {
     // SPEC 72: el cajero paga facturas del cajón de su turno o con tarjeta.
     path: 'pagar-proveedor',
-    canActivate: [permissionGuard('pos', 'write')],
+    canActivate: [permissionGuard('pos', 'write'), permissionGuard('invoices', 'read')],
     loadComponent: () =>
       import('./supplier-payment/supplier-payment').then((m) => m.SupplierPaymentScreen),
   },

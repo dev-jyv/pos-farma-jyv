@@ -332,7 +332,7 @@ async function getLiveSummary(prisma, cashSessionId) {
     }),
     prisma.cashMovement.findMany({
       where: { cashSessionId },
-      select: { type: true, amount: true, supplierPaymentMethod: true },
+      select: { type: true, amount: true, supplierPaymentMethod: true, destination: true },
     }),
   ]);
   const { summary, expectedCashAmount, expectedServicesCashAmount } = buildSummary(

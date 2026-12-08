@@ -714,6 +714,8 @@ export interface CashMovement {
   createdAt: Date;
   /** Solo tiene sentido en el POS local-first; el admin-web (100% online) no lo usa. */
   pendingPush?: boolean;
+  /** Pago a proveedor (SPEC 72): `card` no sale del cajón. `null` en los demás. */
+  supplierPaymentMethod?: 'cash' | 'card' | null;
   /** Destino del retiro (SPEC 73); `null` en los demás movimientos. */
   destination?: CashWithdrawalDestination | null;
   bankAccountId?: string | null;

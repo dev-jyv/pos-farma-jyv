@@ -147,8 +147,9 @@ export class BlockedSyncService {
       // es justo la mercancía contada dos veces; el servidor ya tiene la original.
       return this.auth.isAdmin() || this.isPossibleDuplicate(record);
     }
-    // Un producto no se descarta: ventas y lotes locales cuelgan de él.
-    return record.kind === 'cashMovement';
+    // Un producto no se descarta: ventas y lotes locales cuelgan de él. Un abono
+    // a proveedor a medias tampoco (SPEC 72): pudo registrarse en el servidor.
+    return record.kind === 'cashMovement' && record.diagnosis?.code !== 'abono-a-medias';
   }
 
   /**

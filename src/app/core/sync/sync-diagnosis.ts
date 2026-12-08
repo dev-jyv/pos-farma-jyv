@@ -46,6 +46,7 @@ const AYUDA: Record<BlockedCode, (dep: string, record: BlockedSyncRecord) => Blo
       : ayuda('productNotFound', 'avisar-admin'),
   'entrada-en-curso': () => ayuda('entryInProgress', 'reintentar'),
   'entrada-a-medias': () => ayuda('entryHalfDone', 'avisar-admin'),
+  'abono-a-medias': () => ayuda('supplierPaymentHalfDone', 'avisar-admin'),
   'entrada-posible-duplicada': () => ayuda('entryPossibleDuplicate', 'corregir'),
   'listo-para-reintentar': () => ayuda('readyToRetry', 'reintentar'),
   'turno-duplicado': () => ayuda('shiftDuplicate', 'reintentar'),

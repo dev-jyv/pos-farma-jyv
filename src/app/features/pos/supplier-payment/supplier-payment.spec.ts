@@ -40,7 +40,10 @@ describe('SupplierPaymentScreen (SPEC 72)', () => {
         providePrimeNG({}),
         MessageService,
         { provide: InvoiceService, useValue: { listOptions } },
-        { provide: SupplierService, useValue: { listActive: () => of([{ id: 's-1', name: 'Dist' }]) } },
+        {
+          provide: SupplierService,
+          useValue: { list: () => of({ items: [{ id: 's-1', name: 'Dist', isActive: false }] }) },
+        },
         { provide: CashMovementService, useValue: { createSupplierPayment, flushQueue } },
         {
           provide: CashSessionService,
@@ -59,7 +62,7 @@ describe('SupplierPaymentScreen (SPEC 72)', () => {
       ],
     });
     component = TestBed.createComponent(SupplierPaymentScreen).componentInstance;
-    component.selectSupplier('s-1');
+    component.form.controls.supplierId.setValue('s-1');
     component.selectInvoice(component.invoices()[0]);
   });
 
@@ -79,8 +82,25 @@ describe('SupplierPaymentScreen (SPEC 72)', () => {
     expect(flushQueue).toHaveBeenCalled();
   });
 
+  it('ofrece los proveedores de las facturas con saldo, aunque estén inactivos', () => {
+    expect(component.supplierOptions()).toEqual([{ label: 'Dist', value: 's-1' }]);
+  });
+
+  it('cambiar de proveedor descarta la factura y el monto', () => {
+    component.form.controls.supplierId.setValue('s-2');
+    expect(component.invoiceId()).toBeNull();
+    expect(component.amount()).toBeNull();
+  });
+
+  it('pagada la última factura del proveedor, deja de estar elegido', () => {
+    listOptions.mockReturnValueOnce(of([factura(300)])).mockReturnValueOnce(of([]));
+    component.confirm();
+    expect(createSupplierPayment).toHaveBeenCalled();
+    expect(component.supplierId()).toBeNull();
+  });
+
   it('no deja pagar más del saldo', () => {
-    component.amount.set(301);
+    component.form.controls.amount.setValue(301);
     expect(component.blockers()).toContain('supplierPayment.overBalance');
     expect(component.canSubmit()).toBe(false);
   });

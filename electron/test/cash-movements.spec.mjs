@@ -494,6 +494,39 @@ describe('pago a proveedor desde la caja (SPEC 72)', () => {
     expect(movimiento).toMatchObject({ pendingPush: false, remoteId: 'abono-remoto' });
   });
 
+  it('con tarjeta sube aunque su turno ya cerró en el servidor', async () => {
+    const tarjeta = await cashMovements.addSupplierPayment(prisma, turno.id, pago({ paymentMethod: 'card' }));
+    const efectivo = await cashMovements.addSupplierPayment(prisma, turno.id, pago({ idempotencyKey: 'spay-2' }));
+    await cashSessions.markCreateSynced(prisma, turno.id, 'remote-turno-1');
+    await cashSessions.closeLocal(prisma, turno.id, { countedCashAmount: 0, closedBy: CAJERO });
+    await cashSessions.markCloseSynced(prisma, turno.id, {});
+
+    expect((await getPendingPush(prisma)).map((m) => m.id)).toEqual([tarjeta.id]);
+    expect(await assertPushable(prisma, tarjeta.id)).toBe(true);
+    expect(await assertPushable(prisma, efectivo.id)).toBe(false);
+  });
+
+  it('con tarjeta sube aunque su turno no tenga remoteId', async () => {
+    const tarjeta = await cashMovements.addSupplierPayment(prisma, turno.id, pago({ paymentMethod: 'card' }));
+    await cashMovements.addSupplierPayment(prisma, turno.id, pago({ idempotencyKey: 'spay-2' }));
+    expect((await getPendingPush(prisma)).map((m) => m.id)).toEqual([tarjeta.id]);
+  });
+
+  it('un abono a medias no se descarta y el panel lo explica como tal', async () => {
+    const movimiento = await cashMovements.addSupplierPayment(prisma, turno.id, pago());
+    await markPushFailed(prisma, movimiento.id, 'Quedó a medias. [SUPPLIER_PAYMENT_AMBIGUOUS]');
+
+    await expect(discard(prisma, movimiento.id)).rejects.toThrow(/revisa la factura/);
+    const [bloqueado] = await listBlocked(prisma);
+    expect(bloqueado.diagnosis.code).toBe('abono-a-medias');
+  });
+
+  it('el gasto «Proveedor» viejo viaja sin versión; los demás la llevan', () => {
+    expect(cashMovements.withAppVersion({ category: 'supplier' }, '1.2.0')).toEqual({ category: 'supplier' });
+    expect(cashMovements.withAppVersion({ category: 'food' }, '1.2.0')).toEqual({ category: 'food', appVersion: '1.2.0' });
+    expect(cashMovements.withAppVersion({ type: 'withdrawal' }, '1.2.0')).toMatchObject({ appVersion: '1.2.0' });
+  });
+
   it('exige turno, factura, método válido y monto', async () => {
     await expect(cashMovements.addSupplierPayment(prisma, null, pago())).rejects.toThrow(/turno/);
     await expect(cashMovements.addSupplierPayment(prisma, turno.id, pago({ invoiceId: '' })))

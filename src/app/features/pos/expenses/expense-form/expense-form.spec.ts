@@ -367,6 +367,16 @@ describe('ExpenseForm', () => {
       expect(component.reason()).toBe('guantes');
     });
 
+    it('un gasto «Proveedor» viejo conserva su categoría visible, sin poder volver a elegirla', () => {
+      component.edit({ ...GASTO, category: 'supplier' });
+
+      expect(component.category()).toBe('supplier');
+      expect(component.categoryOptions().find((option) => option.value === 'supplier'))
+        .toMatchObject({ disabled: true });
+      component.cancelEdit();
+      expect(component.categoryOptions().some((option) => option.value === 'supplier')).toBe(false);
+    });
+
     it('guarda la corrección con el patch, no crea un gasto nuevo', () => {
       component.edit(GASTO);
       component.amount.set(150);

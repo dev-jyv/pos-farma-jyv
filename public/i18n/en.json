@@ -875,6 +875,10 @@
         "title": "Unrecognized reason",
         "explanationGoods": "Read the detail below and tell the administrator before discarding: the goods are already on this register and the server does not know them.",
         "explanation": "Read the detail below and tell the administrator before discarding: it may be money already collected."
+      },
+      "supplierPaymentHalfDone": {
+        "title": "The supplier payment may already be recorded",
+        "explanation": "A previous attempt did not finish and the server will not accept the payment again: it may already be recorded. It cannot be discarded. Ask the administrator to review the invoice in the admin panel."
       }
     }
   },
@@ -1267,7 +1271,8 @@
     },
     "noDestination": "Choose the withdrawal destination.",
     "noBankAccount": "Choose the account it was deposited to.",
-    "noDescription": "Describe where the money went."
+    "noDescription": "Describe where the money went.",
+    "typeSupplierCard": "Supplier payment (card)"
   },
   "pendingUpload": {
     "count": "{{count}} not uploaded",

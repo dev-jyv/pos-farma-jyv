@@ -54,6 +54,8 @@ const POR_CODIGO = {
   PRODUCT_DUPLICATE: 'producto-duplicado',
   PRODUCT_SKU_TAKEN: 'producto-duplicado',
   PRODUCT_NAME_TAKEN: 'producto-duplicado',
+  // SPEC 72: marca local del abono a proveedor con 409 sin código (pudo registrarse).
+  SUPPLIER_PAYMENT_AMBIGUOUS: 'abono-a-medias',
 };
 
 const ETIQUETA_DE_CODIGO = /\[([A-Z][A-Z_]*)\]\s*$/;
