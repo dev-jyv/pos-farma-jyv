@@ -27,6 +27,7 @@ import {
 import { Product, ProductFieldsPayload, PurchaseInvoice } from '../../../shared/models';
 import { duplicateConflictReason, productDuplicateOf } from './product-catalog.service';
 import { environment } from '../../../../environments/environment';
+import { deviceIdReader } from '../../../core/electron/device-id';
 
 export type { ProductFieldsPayload };
 
@@ -324,33 +325,10 @@ flushQueueAsync(): Promise<void> {
   }
 
   /**
-   * Id de este equipo (`get-device-info`, el mismo que usa el diagnóstico
-   * remoto). Se manda en cada entrada (SPEC 54): el backend arma la llave de
-   * idempotencia con él (`<deviceId>:<key>`) y no con quien sincroniza, así que
-   * una entrada que un cajero empezó y otro reintenta no se aplica dos veces.
-   * Se pide una vez; si falla (preload viejo) la entrada va sin él, como antes.
+   * Id de este equipo: se manda en cada entrada (SPEC 54), así que una entrada
+   * que un cajero empezó y otro reintenta no se aplica dos veces.
    */
-  private deviceIdPromise: Promise<string | null> | null = null;
-
-  private deviceId(): Promise<string | null> {
-    if (!this.deviceIdPromise) {
-      this.deviceIdPromise = Promise.resolve()
-        .then(() => window.electronAPI?.getDeviceInfo?.())
-        .then((info) => {
-          const id = (info as { id?: unknown } | null | undefined)?.id;
-          return typeof id === 'string' && id.trim() ? id.trim() : null;
-        })
-        .catch(() => null)
-        .then((id) => {
-          // Sin id no se guarda la respuesta: el siguiente envío lo vuelve a pedir.
-          if (!id) {
-            this.deviceIdPromise = null;
-          }
-          return id;
-        });
-    }
-    return this.deviceIdPromise;
-  }
+  private readonly deviceId = deviceIdReader();
 
   /**
    * Entradas en espera por `ENTRY_IN_PROGRESS`: id del lote → intentos y hasta

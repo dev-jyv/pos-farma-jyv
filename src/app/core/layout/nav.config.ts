@@ -13,6 +13,8 @@ export interface NavItem {
    * cualquier sesión.
    */
   permission?: { area: PermissionArea; level: PermissionLevel };
+  /** Segundo permiso que la pantalla también exige (su ruta lleva los dos guards). */
+  alsoRequires?: { area: PermissionArea; level: PermissionLevel };
   /**
    * Dónde vive el enlace. El reparto es **por atribución, no por frecuencia**:
    *
@@ -37,6 +39,13 @@ export interface NavItem {
    * para funciones completas que todavía no se ofrecen al mostrador.
    */
   enabled?: boolean;
+}
+
+/** Todos los permisos que pide un enlace: el principal y el adicional. */
+export function navItemPermissions(
+  item: NavItem,
+): { area: PermissionArea; level: PermissionLevel }[] {
+  return [item.permission, item.alsoRequires].filter((permission) => permission !== undefined);
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -150,6 +159,17 @@ export const NAV_ITEMS: NavItem[] = [
     hotkey: '',
     permission: { area: 'suppliers', level: 'write' },
     group: 'catalog',
+  },
+  {
+    labelKey: 'nav.supplierPayment',
+    path: '/pos/pagar-proveedor',
+    icon: 'pi pi-credit-card',
+    hotkey: '',
+    // SPEC 72: reemplaza al gasto «Proveedor»; liquida la factura. Listar las
+    // facturas con saldo pide `invoices:read`.
+    permission: { area: 'pos', level: 'write' },
+    alsoRequires: { area: 'invoices', level: 'read' },
+    group: 'inventory',
   },
   {
     labelKey: 'nav.invoices',

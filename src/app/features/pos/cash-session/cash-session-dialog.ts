@@ -19,7 +19,7 @@ import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
-import { CashSession, CashSessionSummary, PaymentMethod } from '../../../shared/models';
+import { CashSession, CashSessionSummary, CashWithdrawalDestination, PaymentMethod } from '../../../shared/models';
 import { roundMoney } from '../../../shared/utils/money';
 import { CashOnHand } from '../../../core/electron/window.d';
 import { CashSessionService } from '../services/cash-session.service';
@@ -58,6 +58,9 @@ export class CashSessionDialog {
    * expiración del turno se decide con esa hora.
    */
   readonly clockBlocked = this.clock.blocked;
+
+  /** Orden del desglose de retiros por destino (SPEC 73). */
+  readonly destinationKeys: CashWithdrawalDestination[] = ['owner', 'bank', 'other'];
   readonly clockSkewMinutes = this.clock.skewMinutes;
   /** Hora del servidor (CDMX) para el mensaje; se recalcula al pintar. */
   serverTimeLabel(): string {

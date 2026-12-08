@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PermissionArea, PermissionLevel, RolePermission, StaffProfile, hasPermission } from '../../shared/models';
-import { NAV_ITEMS, NavItem } from './nav.config';
+import { NAV_ITEMS, NavItem, navItemPermissions } from './nav.config';
 
 /**
  * Matriz de qué ve cada rol en la barra. Los permisos replican
@@ -22,7 +22,7 @@ function profileFor(slug: string, permissions: RolePermission[]): StaffProfile {
 /** Mismo filtro que aplica `Shell.navItems`. */
 function visibleFor(profile: StaffProfile): string[] {
   return NAV_ITEMS.filter(
-    (item) => !item.permission || hasPermission(profile, item.permission.area, item.permission.level),
+    (item) => navItemPermissions(item).every(({ area, level }) => hasPermission(profile, area, level)),
   ).map((item) => item.labelKey);
 }
 
@@ -80,10 +80,16 @@ describe('NAV_ITEMS', () => {
       'nav.expenses',
       'nav.categories',
       'nav.suppliers',
+      'nav.supplierPayment',
       'nav.invoices',
       'nav.invoiceRag',
       'nav.products',
     ]);
+  });
+
+  it('pagar a proveedor exige además leer facturas (SPEC 72)', () => {
+    const soloCaja = profileFor('caja-sin-facturas', [{ area: 'pos', level: 'write' }]);
+    expect(visibleFor(soloCaja)).not.toContain('nav.supplierPayment');
   });
 
   it('recibir mercancía no le abre el libro de control ni los reportes', () => {
@@ -133,7 +139,7 @@ describe('NAV_ITEMS', () => {
   it('sin perfil resuelto no se ofrece nada más que la venta', () => {
     expect(
       NAV_ITEMS.filter(
-        (item) => !item.permission || hasPermission(null, item.permission.area, item.permission.level),
+        (item) => navItemPermissions(item).every(({ area, level }) => hasPermission(null, area, level)),
       ).map((item) => item.labelKey),
     ).toEqual(['nav.sale']);
   });
@@ -208,12 +214,10 @@ describe('NAV_ITEMS', () => {
 
 /** Misma escalera que `AuthService.can`: `write` incluye `read`. */
 function cajeroPuede(item: NavItem): boolean {
-  if (!item.permission) {
-    return true;
-  }
-  const { area, level } = item.permission;
-  return PERMISOS_DEL_CAJERO.some(
-    (concedido) => concedido.area === area && (concedido.level === 'write' || concedido.level === level),
+  return navItemPermissions(item).every(({ area, level }) =>
+    PERMISOS_DEL_CAJERO.some(
+      (concedido) => concedido.area === area && (concedido.level === 'write' || concedido.level === level),
+    ),
   );
 }
 

@@ -190,6 +190,22 @@
               <span>{{ 'cashCut.withdrawals' | translate }} ({{ moves.withdrawals.count }})</span>
               <span class="font-semibold tabular-nums text-slate-900">${{ moves.withdrawals.total | number: '1.2-2' }}</span>
             </div>
+            @if (sum.supplierPayments) {
+              <div class="flex justify-between pl-4 text-xs text-slate-500">
+                <span>{{ 'cashCut.supplierPayments' | translate }}</span>
+                <span class="tabular-nums">${{ sum.supplierPayments | number: '1.2-2' }}</span>
+              </div>
+            }
+            @if (sum.withdrawalsByDestination; as byDestination) {
+              @for (key of destinationKeys; track key) {
+                @if (byDestination[key]) {
+                  <div class="flex justify-between pl-4 text-xs text-slate-500">
+                    <span>{{ 'cashCut.withdrawalsByDestination.' + key | translate }}</span>
+                    <span class="tabular-nums">${{ byDestination[key] | number: '1.2-2' }}</span>
+                  </div>
+                }
+              }
+            }
           }
           @if (moves.expenses.count > 0) {
             <div class="flex justify-between text-slate-600">

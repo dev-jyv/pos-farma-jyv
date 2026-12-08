@@ -687,6 +687,9 @@ export interface Customer {
 
 export type CashMovementType = 'deposit' | 'withdrawal' | 'expense';
 
+/** A dónde fue el efectivo de un retiro (SPEC 73). `owner` solo lo registra un admin. */
+export type CashWithdrawalDestination = 'owner' | 'bank' | 'other';
+
 /** Categorías del módulo de gastos; solo aplican cuando `type === 'expense'`. */
 export type ExpenseCategory =
   | 'salary' | 'food' | 'rent' | 'contingency' | 'electricity' | 'supplies' | 'supplier' | 'other';
@@ -711,6 +714,12 @@ export interface CashMovement {
   createdAt: Date;
   /** Solo tiene sentido en el POS local-first; el admin-web (100% online) no lo usa. */
   pendingPush?: boolean;
+  /** Pago a proveedor (SPEC 72): `card` no sale del cajón. `null` en los demás. */
+  supplierPaymentMethod?: 'cash' | 'card' | null;
+  /** Destino del retiro (SPEC 73); `null` en los demás movimientos. */
+  destination?: CashWithdrawalDestination | null;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
 }
 
 export interface HeldSale {
@@ -772,6 +781,10 @@ export interface CashSessionSummary {
   };
   grandTotal: number;
   cashInDrawer: number;
+  /** Retiros por pago a proveedor (SPEC 72); ya van dentro de `withdrawals`. */
+  supplierPayments?: number;
+  /** Retiros por destino (SPEC 73); ya van dentro de `withdrawals`. */
+  withdrawalsByDestination?: Record<CashWithdrawalDestination, number>;
   /**
    * Ausente cuando el turno no vio servicios —y también en todo turno cerrado
    * antes de esta funcionalidad, cuyo resumen quedó congelado sin el bloque.

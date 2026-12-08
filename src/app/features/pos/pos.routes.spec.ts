@@ -30,6 +30,10 @@ describe('POS_ROUTES — resguardo de las pantallas', () => {
     expect(sinGuard).toEqual([]);
   });
 
+  it('pagar a proveedor lleva los dos guards: caja y lectura de facturas (SPEC 72)', () => {
+    expect(guardCount(POS_ROUTES.find((route) => route.path === 'pagar-proveedor')!)).toBe(2);
+  });
+
   it('toda ruta del nav existe realmente en el enrutador', () => {
     const rutasNav = NAV_ITEMS.map((item) => item.path.replace(/^\/pos\/?/, ''));
     const rutasDeclaradas = POS_ROUTES.map((route) => route.path);

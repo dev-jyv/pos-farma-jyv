@@ -5,14 +5,31 @@ import { EMPTY, Observable, catchError, concatMap, defaultIfEmpty, finalize, las
 import {
   ApiListMeta,
   getApiErrorMessage,
+  getApiErrorStatus,
   unwrapEntity,
   toDate,
   unwrapListWithMeta,
 } from '../../../core/api/api.utils';
-import { LocalCashMovementInput, PendingCashMovement } from '../../../core/electron/window.d';
+import {
+  LocalCashMovementInput,
+  LocalSupplierPaymentInput,
+  PendingCashMovement,
+} from '../../../core/electron/window.d';
 import { CashMovement, CashMovementType, ExpenseCategory } from '../../../shared/models';
 import { environment } from '../../../../environments/environment';
 import { PushOwner } from '../../../core/sync/push-owner';
+import { syncFailureFromError } from '../../../core/sync/sync-error-codes';
+import { deviceIdReader } from '../../../core/electron/device-id';
+
+/**
+ * Marca local (no es código del servidor) del abono que quedó a medias: el
+ * panel lo explica como «revisa la factura» y no deja descartarlo
+ * (`electron/db/blocked-diagnosis.js`, `cash-movements.js#discard`).
+ */
+export const SUPPLIER_PAYMENT_AMBIGUOUS = 'SUPPLIER_PAYMENT_AMBIGUOUS';
+
+/** Intentos con 409 sin código antes de dar el abono por «a medias». */
+const AMBIGUOUS_RETRIES = 3;
 
 /**
  * Depósitos, retiros y gastos de un turno — local-first, igual patrón que
@@ -27,8 +44,28 @@ import { PushOwner } from '../../../core/sync/push-owner';
  * `remoteId` — por eso `SyncScheduler` corre `CashSessionService.flushQueueAsync()`
  * ANTES que este servicio.
  */
+/** Cuenta destino de un retiro `bank` (SPEC 73): solo lo que pinta el selector. */
+export interface DestinationBankAccount {
+  id: string;
+  name: string;
+}
+
+const BANK_ACCOUNTS_CACHE_KEY = 'farmajyv.cashBox.bankAccounts';
+
+function readCachedBankAccounts(): DestinationBankAccount[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(BANK_ACCOUNTS_CACHE_KEY) ?? '[]');
+    return Array.isArray(parsed) ? (parsed as DestinationBankAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class CashMovementService {
+  private readonly deviceId = deviceIdReader();
+  /** 409 sin código por abono (SPEC 72), en memoria: ver `pushSupplierPayment`. */
+  private readonly ambiguousAttempts = new Map<string, number>();
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
 
@@ -50,6 +87,20 @@ export class CashMovementService {
         this.refreshPending();
         return of(movement);
       }),
+    );
+  }
+
+  /**
+   * Pago a proveedor desde la caja (SPEC 72), local-first: se guarda en SQLite
+   * y la cola lo sube a `POST /invoices/:id/payments` con su llave. Sin red el
+   * efectivo ya baja del esperado del turno.
+   */
+  createSupplierPayment(
+    cashSessionId: string,
+    input: LocalSupplierPaymentInput,
+  ): Observable<CashMovement> {
+    return from(this.api().addSupplierPayment(cashSessionId, input)).pipe(
+      tap(() => this.refreshPending()),
     );
   }
 
@@ -122,6 +173,22 @@ export class CashMovementService {
           };
         }),
       );
+  }
+
+  /**
+   * Cuentas a las que se puede depositar un retiro (SPEC 73). La última lista
+   * buena queda en `localStorage`: sin red el cajero sigue eligiendo cuenta.
+   */
+  destinationBankAccounts(): Observable<DestinationBankAccount[]> {
+    return this.http.get<unknown>(`${this.apiUrl}/cash-sessions/bank-accounts`).pipe(
+      map((response) => {
+        const accounts = (unwrapEntity<DestinationBankAccount[] | null>(response) ?? [])
+          .map(({ id, name }) => ({ id, name }));
+        localStorage.setItem(BANK_ACCOUNTS_CACHE_KEY, JSON.stringify(accounts));
+        return accounts;
+      }),
+      catchError(() => of(readCachedBankAccounts())),
+    );
   }
 
   /**
@@ -258,6 +325,22 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
   }
 
   private pushOneNow(item: PendingCashMovement): Observable<unknown> {
+    if (item.supplierInvoiceId) {
+      return this.pushSupplierPayment(item);
+    }
+    // Destino del retiro (SPEC 73): un retiro capturado antes de la migración
+    // no lo trae y sube sin él ni versión, para que el backend lo trate como de
+    // un POS anterior (lo guarda como `other`) y no trabe la cola con un 400.
+    const legacyWithdrawal = item.type === 'withdrawal' && !item.destination;
+    const version = item.appVersion && !legacyWithdrawal ? { appVersion: item.appVersion } : {};
+    const destination = item.type === 'withdrawal' && item.destination
+      ? {
+          destination: item.destination,
+          ...(item.destination === 'bank' && item.bankAccountId
+            ? { bankAccountId: item.bankAccountId }
+            : {}),
+        }
+      : {};
     const request$ = item.cashSessionRemoteId
       ? this.http.post<unknown>(
           `${this.apiUrl}/cash-sessions/${item.cashSessionRemoteId}/movements`,
@@ -267,12 +350,17 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
             reason: item.reason,
             ...(item.category ? { category: item.category } : {}),
             ...(item.description ? { description: item.description } : {}),
+            ...destination,
+            ...version,
           },
         )
       : this.http.post<unknown>(`${this.apiUrl}/cash-sessions/movements`, {
           type: item.type,
           amount: item.amount,
           reason: item.reason,
+          ...(item.description ? { description: item.description } : {}),
+          ...destination,
+          ...version,
         });
 
     return request$
@@ -284,6 +372,62 @@ flushQueueAsync(owner: PushOwner = {}): Promise<void> {
           return from(this.api().markSynced(item.id, remote?.id ?? null));
         }),
         catchError((error: unknown) => {
+          if (this.isPermanentFailure(error)) {
+            return from(this.api().markPushFailed(item.id, getApiErrorMessage(error)));
+          }
+          return EMPTY;
+        }),
+      );
+  }
+
+  /**
+   * Abono a la factura (SPEC 72). `offline: true` porque viene de la cola: si
+   * otra caja ya la pagó, el servidor lo guarda como no conciliado en vez de
+   * rechazarlo, y el retiro del turno se conserva porque el efectivo salió.
+   * La llave hace que el reintento devuelva el mismo abono.
+   */
+  private pushSupplierPayment(item: PendingCashMovement): Observable<unknown> {
+    const cash = item.supplierPaymentMethod === 'cash';
+    if (cash && !item.cashSessionRemoteId) {
+      return EMPTY;
+    }
+    return from(this.deviceId())
+      .pipe(
+        switchMap((deviceId) =>
+          this.http.post<unknown>(`${this.apiUrl}/invoices/${item.supplierInvoiceId}/payments`, {
+            amount: item.amount,
+            paymentMethod: item.supplierPaymentMethod,
+            ...(cash ? { cashSessionId: item.cashSessionRemoteId } : {}),
+            ...(item.supplierReference ? { reference: item.supplierReference } : {}),
+            ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
+            // Llave por equipo (SPEC 54): el reintento de otro cajero es el mismo abono.
+            ...(deviceId ? { deviceId } : {}),
+            offline: true,
+          }),
+        ),
+        switchMap((response) => {
+          const payment = unwrapEntity<{ id?: string } | null>(response);
+          return from(this.api().markSynced(item.id, payment?.id ?? null));
+        }),
+        catchError((error: unknown) => {
+          // 409 sin código = la llave quedó reservada por un intento que pudo
+          // registrar el abono: no se reintenta a ciegas ni se deja descartar;
+          // alguien revisa la factura. Un 409 con código (`SESSION_CLOSED`) es
+          // un rechazo normal.
+          if (getApiErrorStatus(error) === 409 && !syncFailureFromError(error).rawCode) {
+            // El mismo 409 sale mientras otro intento aún escribe: unos cuantos
+            // reintentos antes de bloquear.
+            const attempts = (this.ambiguousAttempts.get(item.id) ?? 0) + 1;
+            this.ambiguousAttempts.set(item.id, attempts);
+            if (attempts < AMBIGUOUS_RETRIES) {
+              return EMPTY;
+            }
+            this.ambiguousAttempts.delete(item.id);
+            return from(this.api().markPushFailed(
+              item.id,
+              `${getApiErrorMessage(error)} [${SUPPLIER_PAYMENT_AMBIGUOUS}]`,
+            ));
+          }
           if (this.isPermanentFailure(error)) {
             return from(this.api().markPushFailed(item.id, getApiErrorMessage(error)));
           }

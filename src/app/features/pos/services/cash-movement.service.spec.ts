@@ -183,6 +183,39 @@ describe('CashMovementService (local-first)', () => {
       expect(cashMovements.markSynced).toHaveBeenCalledWith('mov-9', 'remote-mov-9');
     });
 
+    it('un retiro con destino sube destino, cuenta y versión (SPEC 73)', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          id: 'mov-7', cashSessionRemoteId: null, type: 'withdrawal', amount: 300, reason: 'Depósito',
+          destination: 'bank', bankAccountId: 'cta-1', bankAccountName: 'MP', appVersion: '1.2.0',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${BASE}/movements`);
+      expect(request.request.body).toEqual({
+        type: 'withdrawal', amount: 300, reason: 'Depósito',
+        destination: 'bank', bankAccountId: 'cta-1', appVersion: '1.2.0',
+      });
+      request.flush({ data: { id: 'r-7' } });
+    });
+
+    it('un retiro anterior a SPEC 73 sube sin versión: el backend lo toma como other', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          id: 'mov-8', cashSessionRemoteId: 'remote-1', type: 'withdrawal', amount: 30, reason: 'Viejo',
+          appVersion: '1.2.0',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${BASE}/remote-1/movements`);
+      expect(request.request.body).toEqual({ type: 'withdrawal', amount: 30, reason: 'Viejo' });
+      request.flush({ data: {} });
+    });
+
     it('omite category/description cuando no aplican (depósito)', async () => {
       cashMovements.getPendingPush.mockResolvedValue([
         { id: 'mov-2', cashSessionRemoteId: 'remote-1', type: 'deposit', amount: 50, reason: 'Fondo extra' },
@@ -480,6 +513,130 @@ describe('CashMovementService (local-first)', () => {
       const request = http.expectOne((req) => req.url === `${BASE}/movements`);
       expect(request.request.params.keys()).toHaveLength(0);
       request.flush([]);
+    });
+  });
+
+  describe('pago a proveedor (SPEC 72)', () => {
+    it('sube a la factura con el turno remoto, la llave y offline, y guarda el id del abono', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          ...movement({ type: 'withdrawal', category: null, description: null }),
+          cashSessionRemoteId: 'remote-1',
+          appVersion: '1.2.0',
+          supplierInvoiceId: 'fac-1',
+          supplierPaymentMethod: 'cash',
+          supplierReference: 'REF-9',
+          idempotencyKey: 'spay-llave-1234',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body).toEqual({
+        amount: 120,
+        paymentMethod: 'cash',
+        cashSessionId: 'remote-1',
+        reference: 'REF-9',
+        idempotencyKey: 'spay-llave-1234',
+        offline: true,
+      });
+      request.flush({ data: { id: 'abono-1', status: 'unreconciled' } });
+      await flushMicrotasks();
+      expect(cashMovements.markSynced).toHaveBeenCalledWith('mov-1', 'abono-1');
+    });
+
+    it('con tarjeta no manda turno', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        {
+          ...movement({ type: 'withdrawal' }),
+          cashSessionRemoteId: 'remote-1',
+          supplierInvoiceId: 'fac-1',
+          supplierPaymentMethod: 'card',
+          idempotencyKey: 'spay-llave-5678',
+        },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body.cashSessionId).toBeUndefined();
+      expect(request.request.body.paymentMethod).toBe('card');
+      request.flush({ data: { id: 'abono-2' } });
+      await flushMicrotasks();
+    });
+
+    function pagoPendiente() {
+      return {
+        ...movement({ type: 'withdrawal', category: null, description: null }),
+        cashSessionRemoteId: 'remote-1',
+        supplierInvoiceId: 'fac-1',
+        supplierPaymentMethod: 'cash' as const,
+        idempotencyKey: 'spay-llave-1234',
+      };
+    }
+
+    it('manda el deviceId del equipo para la llave por caja (SPEC 54)', async () => {
+      (window.electronAPI!.getDeviceInfo as ReturnType<typeof vi.fn>)
+        .mockResolvedValue({ id: 'aa:bb:cc', hostname: 'caja-1' });
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      const request = http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`);
+      expect(request.request.body.deviceId).toBe('aa:bb:cc');
+      request.flush({ data: { id: 'abono-1' } });
+      await flushMicrotasks();
+    });
+
+    it('un 409 sin código (abono a medias) reintenta y luego queda bloqueado sin poder descartarse', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      for (let intento = 1; intento <= 3; intento += 1) {
+        service.flushQueue();
+        await flushMicrotasks();
+        http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`).flush(
+          { error: { code: 'CONFLICT', message: 'Este abono ya se está registrando o quedó a medias' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await flushMicrotasks();
+        // Mientras otro intento puede seguir escribiendo, queda pendiente.
+        expect(cashMovements.markPushFailed).toHaveBeenCalledTimes(intento < 3 ? 0 : 1);
+      }
+      expect(cashMovements.markPushFailed).toHaveBeenCalledWith(
+        'mov-1',
+        expect.stringMatching(/\[SUPPLIER_PAYMENT_AMBIGUOUS\]$/),
+      );
+    });
+
+    it('un 409 con código (turno cerrado) es un rechazo normal', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([pagoPendiente()]);
+      service.flushQueue();
+      await flushMicrotasks();
+
+      http.expectOne(`${environment.apiUrl}/invoices/fac-1/payments`).flush(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: 'El turno de caja ya está cerrado',
+            details: { code: 'SESSION_CLOSED', retryable: false },
+          },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await flushMicrotasks();
+      expect(cashMovements.markPushFailed).toHaveBeenCalledWith('mov-1', expect.not.stringMatching(/SUPPLIER_PAYMENT_AMBIGUOUS/));
+    });
+
+    it('un gasto manda la versión de la caja', async () => {
+      cashMovements.getPendingPush.mockResolvedValue([
+        { ...movement(), cashSessionRemoteId: 'remote-1', appVersion: '1.2.0' },
+      ]);
+      service.flushQueue();
+      await flushMicrotasks();
+      const request = http.expectOne(`${BASE}/remote-1/movements`);
+      expect(request.request.body.appVersion).toBe('1.2.0');
+      request.flush({ data: { id: 'r' } });
+      await flushMicrotasks();
     });
   });
 });

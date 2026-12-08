@@ -81,7 +81,11 @@ describe('CashBoxScreen', () => {
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: AuthService,
-          useValue: { user: () => ({ uid: 'u1' }), profile: () => ({ email: 'admin@farmajyv.mx' }) },
+          useValue: {
+            user: () => ({ uid: 'u1' }),
+            profile: () => ({ email: 'admin@farmajyv.mx' }),
+            isAdmin: () => true,
+          },
         },
         {
           provide: CashSessionService,
@@ -100,6 +104,7 @@ describe('CashBoxScreen', () => {
               createCalls.push({ cashSessionId, input });
               return create();
             },
+            destinationBankAccounts: () => of([{ id: 'cta-1', name: 'Mercado Pago' }]),
             listPageLocal: (page: number, pageSize: number) => {
               listPageCalls.push({ page, pageSize });
               return listPageLocal(page);
@@ -126,6 +131,8 @@ describe('CashBoxScreen', () => {
   }
 
   beforeEach(async () => {
+    // SPEC 73: el último destino usado queda elegido; con una cuenta, ya va con ella.
+    localStorage.setItem('farmajyv.cashBox.lastDestination', 'bank');
     notifyError = vi.fn();
     notifySuccess = vi.fn();
     createCalls = [];
@@ -422,6 +429,48 @@ describe('CashBoxScreen', () => {
       // El formulario conserva lo capturado: reescribirlo a mano sería el castigo
       // por un fallo que no fue del usuario.
       expect(component.amount()).toBe(200);
+    });
+  });
+
+  describe('destino del retiro (SPEC 73)', () => {
+    async function conDatos(): Promise<void> {
+      component.amount.set(200);
+      component.reason.set('Retiro');
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('con banco manda la cuenta y recuerda el destino', async () => {
+      await conDatos();
+      guardar().click();
+      expect(createCalls[0].input).toMatchObject({
+        type: 'withdrawal', destination: 'bank', bankAccountId: 'cta-1', bankAccountName: 'Mercado Pago',
+      });
+      expect(localStorage.getItem('farmajyv.cashBox.lastDestination')).toBe('bank');
+    });
+
+    it('sin destino no deja guardar', async () => {
+      component.destination.set(null);
+      await conDatos();
+      expect(guardar().disabled).toBe(true);
+      expect(component.blockers()).toContain('cashBox.noDestination');
+    });
+
+    it('otro exige describir a dónde fue el dinero', async () => {
+      component.destination.set('other');
+      await conDatos();
+      expect(guardar().disabled).toBe(true);
+      component.description.set('Garrafones');
+      fixture.detectChanges();
+      guardar().click();
+      expect(createCalls[0].input).toMatchObject({ destination: 'other', description: 'Garrafones' });
+    });
+
+    it('una entrada no lleva destino', async () => {
+      component.type.set('deposit');
+      await conDatos();
+      guardar().click();
+      expect(createCalls[0].input['destination']).toBeUndefined();
     });
   });
 });

@@ -258,6 +258,18 @@ describe('PosReports', () => {
       expect(component.cashInDrawer()).toBe(370);
     });
 
+    it('el pago a proveedor con tarjeta no cuenta como retiro del cajón (SPEC 72)', async () => {
+      sales = [sale({ total: 500, cashAmount: 500, amountReceived: 500, change: 0 })];
+      movements = [
+        movement({ id: 'm1', type: 'withdrawal', amount: 50, supplierPaymentMethod: 'cash' }),
+        movement({ id: 'm2', type: 'withdrawal', amount: 300, supplierPaymentMethod: 'card' }),
+      ];
+      await build();
+
+      expect(component.withdrawalTotal()).toBe(50);
+      expect(component.cashInDrawer()).toBe(450);
+    });
+
     it('sin movimientos la sección no se pinta y los totales son cero', () => {
       expect(component.hasMovements()).toBe(false);
       expect(component.expenseTotal()).toBe(0);

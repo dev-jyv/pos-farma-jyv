@@ -2,6 +2,7 @@ import {
   CashAdjustmentStatus,
   CashMovement,
   CashMovementType,
+  CashWithdrawalDestination,
   CashSession,
   CashSessionSummary,
   CouponDto,
@@ -233,6 +234,25 @@ export interface LocalCashMovementInput {
   description?: string;
   createdBy: string;
   createdByLabel?: string;
+  /** Destino del retiro (SPEC 73); obligatorio en un retiro. */
+  destination?: CashWithdrawalDestination;
+  bankAccountId?: string;
+  bankAccountName?: string;
+}
+
+/** Pago a proveedor desde la caja (SPEC 72). */
+export interface LocalSupplierPaymentInput {
+  invoiceId: string;
+  invoiceFolio: string;
+  supplierName: string;
+  paymentMethod: 'cash' | 'card';
+  amount: number;
+  reference?: string;
+  idempotencyKey: string;
+  createdBy: string;
+  createdByLabel?: string;
+  /** Abono que el servidor ya registró (factura pagada al capturarla). */
+  remoteId?: string;
 }
 
 /**
@@ -288,6 +308,7 @@ export type BlockedCode =
   | 'anulacion-rechazada'
   | 'catalogo-en-conflicto'
   | 'producto-duplicado'
+  | 'abono-a-medias'
   | 'desconocido';
 
 export interface BlockedDiagnosis {
@@ -318,6 +339,13 @@ export interface SyncLogInput {
 
 export interface PendingCashMovement extends CashMovement {
   cashSessionRemoteId: string | null;
+  /** Versión de la app (`app.getVersion()`), para el backend (SPEC 72). */
+  appVersion?: string;
+  /** Pago a proveedor (SPEC 72); `null` en los movimientos de siempre. */
+  supplierInvoiceId?: string | null;
+  supplierPaymentMethod?: 'cash' | 'card' | null;
+  supplierReference?: string | null;
+  idempotencyKey?: string | null;
   /**
    * Id en el servidor. Presente cuando el movimiento ya subió y vuelve a estar
    * pendiente por una **corrección**: distingue el alta (POST) de la enmienda
@@ -640,6 +668,11 @@ declare global {
       cashMovements: {
         /** `cashSessionId` en `null`: caja de la farmacia, movimiento sin turno. */
         add: (cashSessionId: string | null, input: LocalCashMovementInput) => Promise<CashMovement>;
+        /** Pago a proveedor del turno (SPEC 72); se sube a `POST /invoices/:id/payments`. */
+        addSupplierPayment: (
+          cashSessionId: string,
+          input: LocalSupplierPaymentInput,
+        ) => Promise<CashMovement>;
         /**
          * Corrige un gasto del turno. Vuelve a marcarlo pendiente de subir, así
          * que la corrección llega también al reporte del admin.

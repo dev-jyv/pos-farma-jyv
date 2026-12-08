@@ -25,6 +25,15 @@ export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
   'other',
 ] as const;
 
+/**
+ * Categorías que se pueden **capturar** (SPEC 72): sin `supplier`. Un pago a
+ * proveedor va por «Pagar a proveedor», que liquida la factura; como gasto la
+ * compra se contaba dos veces. Los gastos `supplier` viejos se siguen leyendo,
+ * por eso la auditoría filtra con `EXPENSE_CATEGORIES`.
+ */
+export const CAPTURABLE_EXPENSE_CATEGORIES: readonly ExpenseCategory[] =
+  EXPENSE_CATEGORIES.filter((category) => category !== 'supplier');
+
 const KEYS: Record<ExpenseCategory, string> = {
   salary: 'expenses.categorySalary',
   food: 'expenses.categoryFood',

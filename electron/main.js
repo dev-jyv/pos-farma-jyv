@@ -758,8 +758,14 @@ function registrarIPCHandlers() {
   // condenada a 400.
   ipcMain.handle('cashMovements:assertPushable', async (_event, id) =>
     cashMovementsDb.assertPushable(await getPrisma(), id));
+  // `appVersion` viaja con cada movimiento (SPEC 72): el backend rechaza el
+  // gasto `supplier` solo a cajas desde la versión que lo quitó; ese gasto viaja
+  // sin versión (`withAppVersion`), porque se capturó antes de actualizar.
   ipcMain.handle('cashMovements:getPendingPush', async (_event, filters) =>
-    cashMovementsDb.getPendingPush(await getPrisma(), filters));
+    (await cashMovementsDb.getPendingPush(await getPrisma(), filters))
+      .map((movement) => cashMovementsDb.withAppVersion(movement, app.getVersion())));
+  ipcMain.handle('cashMovements:addSupplierPayment', async (_event, cashSessionId, input) =>
+    cashMovementsDb.addSupplierPayment(await getPrisma(), cashSessionId, input));
   ipcMain.handle('cashMovements:markSynced', async (_event, localId, remoteId) =>
     cashMovementsDb.markSynced(await getPrisma(), localId, remoteId));
   ipcMain.handle('cashMovements:markPushFailed', async (_event, localId, message) => {

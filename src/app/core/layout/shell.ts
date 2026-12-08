@@ -25,7 +25,7 @@ import { CashSessionService } from '../../features/pos/services/cash-session.ser
 import { SaleService } from '../../features/pos/services/sale.service';
 import { SyncScheduler } from '../sync/sync-scheduler.service';
 import { environment } from '../../../environments/environment';
-import { NAV_ITEMS, NavItem } from './nav.config';
+import { NAV_ITEMS, NavItem, navItemPermissions } from './nav.config';
 import { ReasonDialog } from '../../shared/ui/reason-dialog/reason-dialog';
 import { ClockSkewService } from '../time/clock-skew.service';
 
@@ -409,7 +409,7 @@ export class Shell {
     NAV_ITEMS.filter(
       (item) =>
         item.enabled !== false &&
-        (!item.permission || this.authService.can(item.permission.area, item.permission.level)),
+        navItemPermissions(item).every(({ area, level }) => this.authService.can(area, level)),
     ),
   );
   /** Lo que se toca a cada rato: siempre visible como botón directo. */

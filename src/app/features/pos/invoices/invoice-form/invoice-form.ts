@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,10 +7,13 @@ import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { Observable, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 
 import { getApiErrorMessage } from '../../../../core/api/api.utils';
 import { NotificationService } from '../../../../core/notifications/notification.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CashMovementService } from '../../services/cash-movement.service';
+import { CashSessionService } from '../../services/cash-session.service';
 import { Supplier } from '../../../../shared/models';
 import { todayLocalDateString } from '../../../../shared/utils/local-date';
 import { InvoiceService } from '../../services/invoice.service';
@@ -41,6 +44,19 @@ export class InvoiceForm implements OnDestroy {
   }
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cashSessionService = inject(CashSessionService);
+  private readonly cashMovementService = inject(CashMovementService);
+  private readonly authService = inject(AuthService);
+
+  /**
+   * «Ya está pagada» en efectivo (SPEC 72) sale del turno en la misma
+   * transacción del alta: hace falta un turno abierto **ya subido** (su
+   * `remoteId`). Sin él, solo se ofrece tarjeta.
+   */
+  readonly cashAvailable = computed(() => {
+    const session = this.cashSessionService.current();
+    return Boolean(this.cashSessionService.isOpen() && session?.remoteId);
+  });
 
   readonly suppliers = signal<Supplier[]>([]);
   readonly saving = signal(false);
@@ -56,10 +72,20 @@ export class InvoiceForm implements OnDestroy {
     invoiceDate: [todayLocalDateString(), Validators.required],
     totalAmount: [0, [Validators.required, Validators.min(0.01)]],
     hasInvoice: [true],
+    paid: [false],
+    paymentMethod: ['card' as 'cash' | 'card'],
   });
 
   constructor() {
     this.suppliersService.listActive().subscribe((suppliers) => this.suppliers.set(suppliers));
+    this.cashSessionService
+      .refreshCurrent(this.authService.user()?.uid ?? '')
+      .pipe(catchError(() => of(null)))
+      .subscribe(() => {
+        if (this.cashAvailable()) {
+          this.form.controls.paymentMethod.setValue('cash');
+        }
+      });
   }
 
   ngOnDestroy(): void {
@@ -152,6 +178,13 @@ export class InvoiceForm implements OnDestroy {
     this.saving.set(true);
     const values = this.form.getRawValue();
     const file = this.selectedFile();
+    const session = this.cashSessionService.current();
+    const paidCash = values.paid && values.paymentMethod === 'cash' && this.cashAvailable();
+    const payment = !values.paid
+      ? undefined
+      : paidCash
+        ? { paymentMethod: 'cash' as const, cashSessionId: session?.remoteId ?? undefined }
+        : { paymentMethod: 'card' as const };
 
     /**
      * El comprobante es opcional: la factura se registra aunque el archivo
@@ -173,15 +206,17 @@ export class InvoiceForm implements OnDestroy {
     fileUrl$
       .pipe(
         switchMap((fileUrl) =>
-          this.invoicesService.create({
+          this.invoicesService.createWithPayment({
             supplierId: values.supplierId,
             invoiceNumber: values.invoiceNumber.trim(),
             invoiceDate: values.invoiceDate,
             totalAmount: values.totalAmount,
             hasInvoice: values.hasInvoice,
             fileUrl,
+            ...(payment ? { payment } : {}),
           }),
         ),
+        switchMap((result) => this.mirrorCashPayment(result, values, paidCash)),
         // Sin esto, cancelar/navegar fuera mientras el POST sigue en vuelo y
         // abrir una segunda factura deja que la respuesta tardía de la primera
         // dispare su `next`/navigate sobre la instancia ya destruida —
@@ -199,6 +234,41 @@ export class InvoiceForm implements OnDestroy {
           this.notifications.error(getApiErrorMessage(error));
         },
       });
+  }
+
+  /**
+   * El servidor ya sacó el efectivo del turno; el corte local se calcula de
+   * SQLite, así que se refleja ahí como movimiento ya subido (no vuelve a la
+   * cola). Si falla, la factura ya quedó pagada: solo se avisa.
+   */
+  private mirrorCashPayment(
+    result: { invoice: { id: string }; paymentId: string | null },
+    values: { invoiceNumber: string; supplierId: string; totalAmount: number },
+    paidCash: boolean,
+  ): Observable<unknown> {
+    const session = this.cashSessionService.current();
+    const user = this.authService.user();
+    if (!paidCash || !result.paymentId || !session || !user) {
+      return of(result);
+    }
+    return this.cashMovementService
+      .createSupplierPayment(session.id, {
+        invoiceId: result.invoice.id,
+        invoiceFolio: values.invoiceNumber.trim(),
+        supplierName: this.suppliers().find((s) => s.id === values.supplierId)?.name ?? '',
+        paymentMethod: 'cash',
+        amount: values.totalAmount,
+        idempotencyKey: `inv-${result.paymentId}`,
+        createdBy: user.uid,
+        createdByLabel: this.authService.profile()?.email ?? undefined,
+        remoteId: result.paymentId,
+      })
+      .pipe(
+        catchError(() => {
+          this.notifications.error(this.t('invoices.msg.paidMirrorFailed'));
+          return of(result);
+        }),
+      );
   }
 
   cancel(): void {

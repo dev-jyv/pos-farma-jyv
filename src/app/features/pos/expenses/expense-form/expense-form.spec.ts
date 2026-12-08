@@ -127,7 +127,7 @@ describe('ExpenseForm', () => {
     expect(refreshCurrent).toHaveBeenCalledWith('u1');
   });
 
-  it('ofrece exactamente las 8 categorías del negocio', () => {
+  it('ofrece las categorías capturables, sin «Proveedor» (SPEC 72)', () => {
     expect(component.categoryOptions().map((option) => option.value)).toEqual([
       'salary',
       'food',
@@ -135,7 +135,6 @@ describe('ExpenseForm', () => {
       'contingency',
       'electricity',
       'supplies',
-      'supplier',
       'other',
     ]);
   });
@@ -366,6 +365,16 @@ describe('ExpenseForm', () => {
       // El motivo se guarda como "Categoría: detalle"; al editar se muestra
       // solo lo que el cajero escribió.
       expect(component.reason()).toBe('guantes');
+    });
+
+    it('un gasto «Proveedor» viejo conserva su categoría visible, sin poder volver a elegirla', () => {
+      component.edit({ ...GASTO, category: 'supplier' });
+
+      expect(component.category()).toBe('supplier');
+      expect(component.categoryOptions().find((option) => option.value === 'supplier'))
+        .toMatchObject({ disabled: true });
+      component.cancelEdit();
+      expect(component.categoryOptions().some((option) => option.value === 'supplier')).toBe(false);
     });
 
     it('guarda la corrección con el patch, no crea un gasto nuevo', () => {

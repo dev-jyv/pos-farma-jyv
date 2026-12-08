@@ -152,7 +152,8 @@ export class PosReports {
 
   private movementTotal(type: CashMovement['type']): number {
     return this.movements()
-      .filter((movement) => movement.type === type)
+      // Pago a proveedor con tarjeta (SPEC 72): no sale del cajón.
+      .filter((movement) => movement.type === type && movement.supplierPaymentMethod !== 'card')
       .reduce((sum, movement) => addMoney(sum, movement.amount), 0);
   }
 
