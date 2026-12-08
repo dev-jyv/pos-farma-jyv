@@ -183,7 +183,7 @@
       }
 
       @if (paymentMethod() === 'card' || paymentMethod() === 'mixed') {
-        @if (terminalEnabled) {
+        @if (usePoint()) {
           <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
             <div>
               <div class="mb-1.5 flex items-center justify-between gap-2">
@@ -300,9 +300,24 @@
                 />
               }
             }
+            @if (canRegisterWithoutTerminal()) {
+              <p class="text-xs leading-relaxed text-amber-800">
+                {{ 'checkout.registerWithoutTerminalWarning' | translate }}
+              </p>
+              <!-- SPEC 74: sin terminal o sin conexión, el cobro se registra sin orden
+                   y cuenta con la tasa configurada. Nunca con una orden viva o rechazada. -->
+              <p-button
+                [label]="'checkout.registerWithoutTerminal' | translate"
+                icon="pi pi-pencil"
+                severity="secondary"
+                [outlined]="true"
+                styleClass="w-full"
+                (onClick)="registerWithoutTerminal()"
+              />
+            }
           </div>
         } @else {
-          <!-- Terminal desactivada: el cobro con tarjeta se registra, no se envía a
+          <!-- Terminal desactivada, o el cajero eligió registrar sin ella (SPEC 74): el cobro con tarjeta se registra, no se envía a
                ninguna TPV. Se dice explícitamente para que el cajero no espere un
                voucher que nunca va a salir. -->
           <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
@@ -316,8 +331,19 @@
               } @else {
                 {{ 'checkout.cardManualMixed' | translate: { amount: (cardChargeAmount() | number: '1.2-2') } }}
               }
-              {{ 'checkout.cardManualNote' | translate }}
+              {{ (terminalEnabled ? 'checkout.cardManualChosenNote' : 'checkout.cardManualNote') | translate }}
             </p>
+            @if (terminalEnabled) {
+              <p-button
+                [label]="'checkout.useTerminal' | translate"
+                icon="pi pi-credit-card"
+                severity="secondary"
+                [text]="true"
+                size="small"
+                styleClass="mt-2"
+                (onClick)="useTerminal()"
+              />
+            }
           </div>
         }
       }

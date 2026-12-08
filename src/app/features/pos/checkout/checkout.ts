@@ -32,11 +32,12 @@ import {
   interval,
   switchMap,
   takeWhile,
+  timeout,
 } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 import { environment } from '../../../../environments/environment';
-import { getApiErrorMessage } from '../../../core/api/api.utils';
+import { getApiErrorMessage, getApiErrorStatus } from '../../../core/api/api.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { CartLine, CouponDto, Customer, PaymentMethod, Sale, SaleCoupon } from '../../../shared/models';
 import {
@@ -103,6 +104,9 @@ function focusInput(host: HTMLElement | undefined): void {
   input?.focus();
   input?.select();
 }
+
+/** Sin respuesta de la terminal en este tiempo, el cajero puede registrar sin ella. */
+const TERMINAL_TIMEOUT_MS = 15_000;
 
 @Component({
   selector: 'app-checkout',
@@ -205,6 +209,35 @@ export class Checkout {
    * orders sigue completo debajo; se reactiva con `mercadoPago.terminalEnabled`.
    */
   readonly terminalEnabled = environment.mercadoPago.terminalEnabled;
+  /**
+   * El cajero eligió registrar la tarjeta sin orden Point (SPEC 74): solo se ofrece
+   * si no hay terminal o falla la conexión. Esa venta usa la tasa configurada.
+   */
+  readonly manualCard = signal(false);
+  /** La tarjeta de este cobro pasa por la Point. */
+  readonly usePoint = computed(() => this.terminalEnabled && !this.manualCard());
+  /**
+   * La terminal no respondió: la orden no llegó por red o tiempo de espera, o el
+   * cajero canceló una orden que la terminal nunca tomó.
+   */
+  readonly terminalUnreachable = signal(false);
+  /**
+   * Nunca con una orden viva o rechazada (`failed`): registrar encima podría cobrar
+   * dos veces o saltar un rechazo. Una orden vencida o cancelada ya no cobra.
+   */
+  readonly canRegisterWithoutTerminal = computed(() => {
+    if (!this.usePoint() || this.devicesLoading()) {
+      return false;
+    }
+    const status = this.cardOrder()?.status;
+    if (status === 'expired' || status === 'canceled') {
+      return true;
+    }
+    return (
+      !this.cardOrder() &&
+      (this.devicesError() !== null || this.devices().length === 0 || this.terminalUnreachable())
+    );
+  });
 
   readonly paymentMethod = signal<PaymentMethod>('cash');
   readonly amountReceived = signal<number>(0);
@@ -461,7 +494,7 @@ export class Checkout {
       reasons.push({ id: 'tender', texto: tender });
     }
     if (
-      this.terminalEnabled &&
+      this.usePoint() &&
       (this.paymentMethod() === 'card' || this.paymentMethod() === 'mixed') &&
       !this.cardOrderApproved()
     ) {
@@ -502,12 +535,12 @@ export class Checkout {
     if (this.paymentMethod() === 'card') {
       // Sin terminal es un registro: el cajero afirma que la tarjeta se cobró,
       // igual que afirma haber recibido el efectivo.
-      return this.terminalEnabled ? this.cardOrderApproved() : true;
+      return this.usePoint() ? this.cardOrderApproved() : true;
     }
     // Mixto: con terminal, la tarjeta debe estar aprobada **y** el efectivo cubrir
     // el resto — con uno solo de los dos la venta quedaría cobrada a medias. Sin
     // terminal basta con que el reparto sea válido y el efectivo alcance.
-    return (this.terminalEnabled ? this.cardOrderApproved() : true) && this.cashSatisfied();
+    return (this.usePoint() ? this.cardOrderApproved() : true) && this.cashSatisfied();
   });
 
   constructor() {
@@ -525,7 +558,8 @@ export class Checkout {
         return;
       }
       this.reset();
-      this.loadDevices();
+      // Las terminales se piden al elegir tarjeta o mixto (`applyPaymentMethod`):
+      // una venta en efectivo no gasta una llamada a Mercado Pago.
     });
   }
 
@@ -598,6 +632,7 @@ export class Checkout {
 
   private applyPaymentMethod(method: PaymentMethod): void {
     this.paymentMethod.set(method);
+    this.terminalUnreachable.set(false);
     if (method === 'cash') {
       this.amountReceived.set(this.total());
     }
@@ -700,7 +735,8 @@ export class Checkout {
     }
     this.devicesLoading.set(true);
     this.devicesError.set(null);
-    this.mercadoPago.listDevices().subscribe({
+    this.terminalUnreachable.set(false);
+    this.mercadoPago.listDevices().pipe(timeout(TERMINAL_TIMEOUT_MS)).subscribe({
       next: (devices) => {
         this.devices.set(devices);
         this.selectedDeviceId.set(this.mercadoPago.preferredDevice(devices)?.id ?? null);
@@ -758,14 +794,34 @@ export class Checkout {
     // sigue ocupando su referencia en Mercado Pago.
     this.cardAttempt += 1;
     const reference = `sale-${this.idempotencyKey}-${this.cardAttempt}`;
-    this.mercadoPago.createOrder(deviceId, amount, reference).subscribe({
+    this.terminalUnreachable.set(false);
+    this.mercadoPago.createOrder(deviceId, amount, reference).pipe(timeout(TERMINAL_TIMEOUT_MS)).subscribe({
       next: (order) => {
         this.cardOrder.set(order);
         this.cardOrderStartedAt.set(Date.now());
         this.pollOrder(order.id);
       },
-      error: (error: unknown) => this.notifications.error(getApiErrorMessage(error)),
+      error: (error: unknown) => {
+        // Solo red o tiempo de espera: un 409/5xx puede venir con la orden ya creada
+        // en Mercado Pago, y registrar sin terminal dejaría un cobro huérfano.
+        const status = getApiErrorStatus(error);
+        this.terminalUnreachable.set(status === 0 || status === null);
+        this.notifications.error(getApiErrorMessage(error));
+      },
     });
+  }
+
+  /** Registra la tarjeta sin orden Point; solo cuando no hay terminal o falla la conexión. */
+  registerWithoutTerminal(): void {
+    if (this.canRegisterWithoutTerminal()) {
+      this.manualCard.set(true);
+    }
+  }
+
+  /** Vuelve a cobrar por la Point tras elegir registrar sin terminal. */
+  useTerminal(): void {
+    this.manualCard.set(false);
+    this.loadDevices();
   }
 
   /** Reintenta tras un rechazo de la terminal sin cancelar (la order ya está muerta). */
@@ -795,6 +851,8 @@ export class Checkout {
       .subscribe({
         next: () => {
           this.stopPolling();
+          // Cancelada sin aprobar: la terminal no la tomó (apagada o sin red).
+          this.terminalUnreachable.set(true);
           this.cardOrder.set(null);
           this.cardOrderStartedAt.set(null);
           onCanceled?.();
@@ -917,7 +975,7 @@ export class Checkout {
         // Sin terminal, el reparto del mixto solo lo sabe el POS: el backend ya no
         // puede deducirlo del monto de la order.
         cardAmount:
-          this.paymentMethod() === 'mixed' && !this.terminalEnabled
+          this.paymentMethod() === 'mixed' && !this.usePoint()
             ? this.cardAmount()
             : undefined,
         couponCode: this.coupon()?.code ?? null,
@@ -981,6 +1039,8 @@ export class Checkout {
     this.idempotencyKey = newIdempotencyKey();
     this.chargeKeyIssued.emit(this.idempotencyKey);
     this.cardAttempt = 0;
+    this.manualCard.set(false);
+    this.terminalUnreachable.set(false);
     this.paymentMethod.set('cash');
     this.amountReceived.set(this.total());
     this.cardAmountInput.set(0);

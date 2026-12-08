@@ -229,6 +229,89 @@ describe('Checkout', () => {
     });
   });
 
+  describe('tarjeta sin terminal (SPEC 74)', () => {
+    it('con terminal vinculada no ofrece registrar sin orden', () => {
+      enableTerminal();
+      component.selectPaymentMethod('card');
+      component.devices.set([{ id: 'D1', operatingMode: 'PDV' } as never]);
+      component.selectedDeviceId.set('D1');
+      expect(component.canRegisterWithoutTerminal()).toBe(false);
+      component.registerWithoutTerminal();
+      expect(component.canConfirm()).toBe(false);
+    });
+
+    it('sin terminales vinculadas permite registrar la tarjeta sin orden', () => {
+      enableTerminal();
+      component.selectPaymentMethod('card');
+      component.devices.set([]);
+      component.devicesError.set('No hay terminales');
+      expect(component.canRegisterWithoutTerminal()).toBe(true);
+      component.registerWithoutTerminal();
+      expect(component.usePoint()).toBe(false);
+      expect(component.canConfirm()).toBe(true);
+    });
+
+    it('si falla la creación de la orden permite registrar sin orden', () => {
+      enableTerminal();
+      TestBed.inject(MercadoPagoService).createOrder = (() =>
+        throwError(() => new Error('sin red'))) as never;
+      component.selectPaymentMethod('card');
+      component.devices.set([{ id: 'D1', operatingMode: 'PDV' } as never]);
+      component.selectedDeviceId.set('D1');
+      component.startCardPayment();
+      expect(component.terminalUnreachable()).toBe(true);
+      expect(component.canRegisterWithoutTerminal()).toBe(true);
+    });
+
+    it('un 409 de Mercado Pago no ofrece registrar sin orden: la orden pudo crearse', () => {
+      enableTerminal();
+      TestBed.inject(MercadoPagoService).createOrder = (() =>
+        throwError(() => new HttpErrorResponse({ status: 409 }))) as never;
+      component.selectPaymentMethod('card');
+      component.devices.set([{ id: 'D1', operatingMode: 'PDV' } as never]);
+      component.selectedDeviceId.set('D1');
+      component.startCardPayment();
+      expect(component.canRegisterWithoutTerminal()).toBe(false);
+    });
+
+    it('con la orden vencida (terminal apagada) permite registrar sin orden', () => {
+      enableTerminal();
+      component.selectPaymentMethod('card');
+      component.devices.set([{ id: 'D1', operatingMode: 'PDV' } as never]);
+      component.cardOrder.set(order('expired'));
+      expect(component.canRegisterWithoutTerminal()).toBe(true);
+    });
+
+    it('tras cancelar en la terminal una orden no tomada permite registrar sin orden', () => {
+      enableTerminal();
+      TestBed.inject(MercadoPagoService).cancelOrder = (() => of(undefined)) as never;
+      component.selectPaymentMethod('card');
+      component.devices.set([{ id: 'D1', operatingMode: 'PDV' } as never]);
+      component.cardOrder.set(order('at_terminal'));
+      expect(component.canRegisterWithoutTerminal()).toBe(false);
+      component.cancelCardPayment();
+      expect(component.canRegisterWithoutTerminal()).toBe(true);
+    });
+
+    it('con una orden rechazada no se salta el rechazo registrando sin orden', () => {
+      enableTerminal();
+      component.selectPaymentMethod('card');
+      component.devices.set([]);
+      component.cardOrder.set(order('failed'));
+      expect(component.canRegisterWithoutTerminal()).toBe(false);
+    });
+
+    it('volver a la terminal exige otra vez la aprobación', () => {
+      enableTerminal();
+      component.selectPaymentMethod('card');
+      component.devices.set([]);
+      component.registerWithoutTerminal();
+      component.useTerminal();
+      expect(component.usePoint()).toBe(true);
+      expect(component.canConfirm()).toBe(false);
+    });
+  });
+
   describe('mixto', () => {
     it('arranca a mitades y el efectivo se recalcula solo', () => {
       component.selectPaymentMethod('mixed');

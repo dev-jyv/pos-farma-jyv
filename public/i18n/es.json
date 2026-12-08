@@ -981,7 +981,11 @@
       "licenseDigits": "La cédula profesional debe tener de 6 a 8 dígitos.",
       "folioRequired": "Los medicamentos de los grupos I a III requieren el folio de la receta.",
       "retentionRequired": "Los grupos I a III exigen retener la receta: confirma la retención."
-    }
+    },
+    "registerWithoutTerminal": "Registrar sin terminal",
+    "useTerminal": "Cobrar con la terminal",
+    "cardManualChosenNote": "La venta queda registrada sin la terminal; la comisión se estima con la tasa configurada.",
+    "registerWithoutTerminalWarning": "Antes de registrar sin terminal, revisa que la Point no tenga un cobro pendiente; si lo tiene, cancélalo en la terminal."
   },
   "common": {
     "loading": "Cargando…",

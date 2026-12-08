@@ -26,12 +26,11 @@ export const environment = {
   },
   mercadoPago: {
     /**
-     * Terminal Point desactivada por ahora: no hay TPV emparejada, así que el cobro
-     * con tarjeta y la parte con tarjeta del mixto se **registran** igual que el
-     * efectivo, sin mandar nada a la terminal. Poner en `true` cuando la TPV esté
-     * emparejada; el flujo de orders sigue intacto en el código.
+     * Cobro con tarjeta por la Point por omisión (SPEC 74): así la venta guarda la
+     * comisión real de Mercado Pago. Sin terminal o sin conexión, el cajero la
+     * registra sin orden y cuenta con la tasa configurada. `false` = solo registro.
      */
-    terminalEnabled: false,
+    terminalEnabled: true,
     storeId: '79847455',
     posId: '136414381',
     terminalId: 'NEWLAND_N950__N950NCCA05098242',

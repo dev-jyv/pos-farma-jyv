@@ -26,10 +26,9 @@ export const environment = {
   },
   mercadoPago: {
     /**
-     * Terminal Point desactivada por ahora: no hay TPV emparejada, así que el cobro
-     * con tarjeta y la parte con tarjeta del mixto se **registran** igual que el
-     * efectivo, sin mandar nada a la terminal. Poner en `true` cuando la TPV esté
-     * emparejada; el flujo de orders sigue intacto en el código.
+     * Base de pruebas (vitest): sin terminal, la tarjeta solo se registra. Los builds
+     * de producción (`environment.prod.ts`, `environment.electron.ts`) la activan
+     * por omisión (SPEC 74); los specs la prenden con `enableTerminal()`.
      */
     terminalEnabled: false,
     storeId: '79847455',
