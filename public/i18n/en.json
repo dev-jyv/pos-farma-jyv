@@ -638,7 +638,11 @@
       "licenseDigits": "The professional license must have 6 to 8 digits.",
       "folioRequired": "Group I to III medications require the prescription number.",
       "retentionRequired": "Groups I to III require keeping the prescription: confirm it was kept."
-    }
+    },
+    "registerWithoutTerminal": "Record without terminal",
+    "useTerminal": "Charge with the terminal",
+    "cardManualChosenNote": "The sale is recorded without the terminal; the fee is estimated with the configured rate.",
+    "registerWithoutTerminalWarning": "Before recording without the terminal, check the Point has no pending charge; if it does, cancel it on the terminal."
   },
   "common": {
     "loading": "Loading…",
