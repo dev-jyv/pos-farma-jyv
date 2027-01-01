@@ -9,10 +9,15 @@ import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { CashMovement, PaymentMethod, Sale, isSaleProductItem } from '../../../shared/models';
+import {
+  prescriptionRateOf,
+  salePrescriptionCommission,
+} from '../../../shared/utils/complete-prescription';
 import { addMoney } from '../../../shared/utils/money';
 import { CashMovementService } from '../services/cash-movement.service';
 import { CashSessionService } from '../services/cash-session.service';
 import { SaleService } from '../services/sale.service';
+import { ServiceCatalogService } from '../services/service-catalog.service';
 
 type ReportScope = 'session' | 'day';
 
@@ -43,6 +48,9 @@ interface CommissionRow {
   name: string;
   count: number;
   baseAmount: number;
+  /** Recetas completas (% del total de la venta) y su comisión, ya incluida en el total. */
+  prescriptions: number;
+  prescriptionAmount: number;
   commissionAmount: number;
 }
 
@@ -61,6 +69,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 })
 export class PosReports {
   private readonly saleService = inject(SaleService);
+  private readonly serviceCatalog = inject(ServiceCatalogService);
   private readonly cashSessionService = inject(CashSessionService);
   private readonly cashMovementService = inject(CashMovementService);
   private readonly notifications = inject(NotificationService);
@@ -239,8 +248,16 @@ export class PosReports {
   readonly servicesCount = computed(
     () => this.validSales().filter((sale) => (sale.servicesTotal ?? 0) > 0).length,
   );
+  /** Servicios más recetas completas: lo mismo que suma la tabla por doctor. */
   readonly commissionTotal = computed(() =>
-    this.validSales().reduce((sum, sale) => addMoney(sum, sale.commissionTotal ?? 0), 0),
+    this.validSales().reduce(
+      (sum, sale) =>
+        addMoney(addMoney(sum, sale.commissionTotal ?? 0), this.prescriptionOf(sale)?.amount ?? 0),
+      0,
+    ),
+  );
+  readonly prescriptionCommissionTotal = computed(() =>
+    this.validSales().reduce((sum, sale) => addMoney(sum, this.prescriptionOf(sale)?.amount ?? 0), 0),
   );
   /** Efectivo atribuible a servicios: el número que el cajero compara en el corte. */
   readonly servicesCash = computed(() =>
@@ -264,6 +281,8 @@ export class PosReports {
 
   constructor() {
     this.loading.set(true);
+    // La tasa por receta completa sale del catálogo de doctores.
+    this.serviceCatalog.refresh().subscribe();
     this.cashSessionService.refreshCurrent(this.auth.user()?.uid ?? '').subscribe({
       next: (session) => {
         this.sessionError.set(false);
@@ -407,22 +426,40 @@ export class PosReports {
     return [...rows.values()];
   }
 
+  private prescriptionOf(sale: Sale): ReturnType<typeof salePrescriptionCommission> {
+    return salePrescriptionCommission(sale, (id) =>
+      prescriptionRateOf(this.serviceCatalog.providerById(id)),
+    );
+  }
+
   /** Comisiones devengadas por doctor: es la tabla con la que se paga. */
   private aggregateCommissions(): CommissionRow[] {
     const rows = new Map<string, CommissionRow>();
+    const rowFor = (id: string, name: string): CommissionRow =>
+      rows.get(id) ?? {
+        providerId: id,
+        name,
+        count: 0,
+        baseAmount: 0,
+        prescriptions: 0,
+        prescriptionAmount: 0,
+        commissionAmount: 0,
+      };
     for (const sale of this.validSales()) {
+      const prescription = this.prescriptionOf(sale);
+      if (prescription) {
+        const row = rowFor(prescription.providerId, prescription.providerName);
+        row.prescriptions += 1;
+        row.prescriptionAmount = addMoney(row.prescriptionAmount, prescription.amount);
+        row.commissionAmount = addMoney(row.commissionAmount, prescription.amount);
+        rows.set(prescription.providerId, row);
+      }
       for (const item of sale.items) {
         if (isSaleProductItem(item) || !item.commissionAmount) {
           continue;
         }
         const id = item.providerId ?? 'sin-doctor';
-        const row = rows.get(id) ?? {
-          providerId: id,
-          name: item.providerName ?? this.t('reports.msg.noDoctor'),
-          count: 0,
-          baseAmount: 0,
-          commissionAmount: 0,
-        };
+        const row = rowFor(id, item.providerName ?? this.t('reports.msg.noDoctor'));
         row.count += item.quantity;
         row.baseAmount += item.subtotal - item.discountAmount;
         row.commissionAmount += item.commissionAmount;

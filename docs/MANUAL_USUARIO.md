@@ -279,7 +279,7 @@ El sistema aplica las reglas del artículo 226 de la Ley General de Salud según
 En la ventana de cobro, la columna derecha muestra un aviso ámbar con **qué producto** es controlado y **de qué grupo**, y los campos de receta:
 
 - **Médico registrado** — lista de los doctores dados de alta en el panel (solo aparece si hay alguno; con más de 5 puedes buscar por nombre o cédula). Al elegir uno se llenan solos el nombre y la cédula. Si el médico no está en la lista, usa la ✕ (**Otro médico (capturar abajo)**) y escribe sus datos a mano. Si el doctor no tiene cédula en el panel, escríbela tú.
-- **Receta completa** — aparece solo si elegiste un médico de la lista. Márcala cuando el cliente se lleva **todo** lo que le recetaron: así el médico recibe su comisión (por omisión 5 % de los medicamentos del ticket, sin impuestos), que se paga en su nómina. Si se lleva solo una parte, no la marques.
+- **Receta completa** — aparece en todos los cobros, pero solo se puede activar si la venta lleva **al menos un servicio** (por ejemplo, la consulta). Márcala cuando el cliente se lleva **todo** lo que le recetaron: así el médico recibe su comisión (por omisión 5 % del total de la venta), que se paga en su nómina. Si se lleva solo una parte, no la marques.
 - **Médico** — nombre completo. Obligatorio si el grupo pide receta.
 - **Cédula profesional** — de 6 a 8 dígitos, solo números.
 - **Folio de receta** — dice *Obligatorio* u *Opcional* según el grupo.

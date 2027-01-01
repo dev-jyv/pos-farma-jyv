@@ -470,30 +470,132 @@ describe('Checkout', () => {
       expect(component.doctorName()).toBe('');
       expect(component.doctorLicense()).toBe('');
     });
+  });
 
-    it('receta completa con doctor de la lista manda providerId y complete; a mano, ninguno', () => {
-      TestBed.inject(ServiceCatalogService).providers.set([
-        { id: 'd1', name: 'Dra. Ana Ruiz', license: '1234567' },
-      ]);
+  describe('receta completa', () => {
+    const ana = { id: 'd1', name: 'Dra. Ana Ruiz', license: '191548' };
+    const beto = { id: 'd2', name: 'Dr. Beto Paz', license: '7654321' };
+    const servicio = (provider: typeof ana | null = null): CartLine =>
+      ({
+        kind: 'service',
+        service: { id: 's1', name: 'Consulta', price: 60, commissionRate: 0, taxMode: 'exempt' },
+        provider,
+        quantity: 1,
+        discountAmount: 0,
+      }) as unknown as CartLine;
+
+    async function montar(lines: CartLine[], doctors = [ana]): Promise<void> {
+      TestBed.inject(ServiceCatalogService).providers.set(doctors);
+      fixture.componentRef.setInput('cart', lines);
+      fixture.componentRef.setInput('total', 160);
+      component.amountReceived.set(160);
+      await fixture.whenStable();
+    }
+    const casilla = () =>
+      document.querySelector<HTMLInputElement>('input#prescriptionComplete')!;
+    const enviada = () => {
       const sales = TestBed.inject(SaleService);
       vi.spyOn(sales, 'create').mockReturnValue(NEVER);
       const buildPayload = vi.mocked(sales.buildPayload);
       buildPayload.mockReturnValue({} as never);
-      const enviada = () => buildPayload.mock.calls.at(-1)![6]!.prescription;
-      component.prescriptionFolio.set('F-001');
-      component.prescriptionRetained.set(true);
+      component.confirm();
+      return buildPayload.mock.calls.at(-1)?.[6]?.prescription;
+    };
 
+    it('se ve en una venta sin servicios, desactivada y con la regla', async () => {
+      await montar(cart());
+
+      expect(casilla()).not.toBeNull();
+      expect(casilla().disabled).toBe(true);
+      expect(component.completeHintKey()).toBe('checkout.complete.needsService');
+      // Aunque algo la marque, sin servicio ni viaja ni bloquea.
+      component.toggleComplete(true);
+      expect(component.completeActive()).toBe(false);
+      expect(component.canConfirm()).toBe(true);
+    });
+
+    it('con un servicio se activa, propone al único doctor y calcula 5 % del total', async () => {
+      await montar([...cart(), servicio()]);
+
+      expect(casilla().disabled).toBe(false);
+      component.toggleComplete(true);
+
+      expect(component.selectedDoctorId()).toBe('d1');
+      expect(component.completeCommission()).toBe(8);
+      expect(enviada()).toMatchObject({ providerId: 'd1', doctorLicense: '191548', complete: true, commissionRate: 5 });
+    });
+
+    it('sin servicio, la venta con doctor de la lista no manda complete', async () => {
+      await montar(cart());
       component.pickDoctor('d1');
       component.prescriptionComplete.set(true);
-      component.confirm();
-      expect(enviada()).toMatchObject({ providerId: 'd1', complete: true });
 
-      // Capturar el médico a mano suelta la lista: no hay a quién acreditar.
-      component.submitting.set(false);
-      component.selectedDoctorId.set(null);
-      component.confirm();
-      expect(enviada()).not.toHaveProperty('providerId');
+      expect(enviada()).toMatchObject({ providerId: 'd1' });
       expect(enviada()).not.toHaveProperty('complete');
+    });
+
+    it('con varios doctores propone al que realizó el servicio', async () => {
+      await montar([...cart(), servicio(beto)], [ana, beto]);
+      component.toggleComplete(true);
+      expect(component.selectedDoctorId()).toBe('d2');
+    });
+
+    it('con varios doctores y servicio sin asignar, exige elegir antes de cobrar', async () => {
+      await montar([...cart(), servicio()], [ana, beto]);
+      component.toggleComplete(true);
+
+      expect(component.selectedDoctorId()).toBeNull();
+      expect(component.prescriptionPanelOpen()).toBe(true);
+      expect(component.canConfirm()).toBe(false);
+      component.pickDoctor('d1');
+      expect(component.canConfirm()).toBe(true);
+    });
+
+    it('un doctor sin cédula detiene el cobro en vez de perder la comisión', async () => {
+      await montar([...cart(), servicio()], [{ ...ana, license: '' }]);
+      component.toggleComplete(true);
+      expect(component.canConfirm()).toBe(false);
+      component.toggleComplete(false);
+      expect(component.canConfirm()).toBe(true);
+    });
+
+    it('completar la cédula que falta conserva al doctor; cambiar la que tiene lo suelta', async () => {
+      await montar([...cart(), servicio()], [{ ...ana, license: '' }]);
+      component.toggleComplete(true);
+      for (const parcial of ['1', '12345', '191548']) {
+        component.editLicense(parcial);
+      }
+      expect(component.canConfirm()).toBe(true);
+      expect(enviada()).toMatchObject({ providerId: 'd1', doctorLicense: '191548', complete: true });
+
+      component.submitting.set(false);
+      await montar([...cart(), servicio()], [ana]);
+      component.pickDoctor('d1');
+      component.editLicense('1915480');
+      expect(component.selectedDoctorId()).toBeNull();
+    });
+
+    it('desmarcar quita al doctor que puso la casilla, no al que eligió el cajero', async () => {
+      await montar([...cart(), servicio()]);
+      component.toggleComplete(true);
+      component.toggleComplete(false);
+      expect(component.selectedDoctorId()).toBeNull();
+      expect(enviada()).toBeNull();
+
+      component.submitting.set(false);
+      component.pickDoctor('d1');
+      component.toggleComplete(true);
+      component.toggleComplete(false);
+      expect(component.selectedDoctorId()).toBe('d1');
+    });
+
+    it('usa la tasa del doctor, incluido un 0', async () => {
+      const con = (prescriptionCommissionRate: number) => [{ ...ana, prescriptionCommissionRate }];
+      await montar([...cart(), servicio()], con(10));
+      component.toggleComplete(true);
+      expect(component.completeCommission()).toBe(16);
+      await montar([...cart(), servicio()], con(0));
+      expect(component.completeCommission()).toBe(0);
     });
   });
 

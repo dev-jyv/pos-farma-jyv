@@ -205,7 +205,21 @@ describe('catálogo de doctores', () => {
     await upsertProviders(prisma, [{ id: 'dr-9', name: 'Pasante', updatedAt: '2026-09-07T10:00:00.000Z' }]);
 
     const [doctor] = await listProviders(prisma);
-    expect(doctor).toMatchObject({ license: null, defaultCommissionRate: null });
+    expect(doctor).toMatchObject({
+      license: null,
+      defaultCommissionRate: null,
+      prescriptionCommissionRate: null,
+    });
+  });
+
+  it('guarda la tasa por receta completa, y un 0 sigue siendo 0', async () => {
+    await upsertProviders(prisma, [
+      { id: 'dr-7', name: 'Ana', prescriptionCommissionRate: 7, updatedAt: '2026-12-31T10:00:00.000Z' },
+      { id: 'dr-8', name: 'Beto', prescriptionCommissionRate: 0, updatedAt: '2026-12-31T10:00:00.000Z' },
+    ]);
+
+    const tasas = (await listProviders(prisma)).map((doctor) => doctor.prescriptionCommissionRate);
+    expect(tasas).toEqual([7, 0]);
   });
 });
 
