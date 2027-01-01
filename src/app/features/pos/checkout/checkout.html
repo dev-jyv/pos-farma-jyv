@@ -375,6 +375,46 @@
         </div>
       }
 
+      <!-- Receta completa: se ve en todas las ventas con su regla; se activa con un servicio. -->
+      <div
+        class="rounded-xl border px-3 py-2.5"
+        [class.border-slate-200]="!completeActive()"
+        [class.border-emerald-300]="completeActive()"
+        [class.bg-emerald-50]="completeActive()"
+        [class.bg-slate-50]="!canCompletePrescription()"
+      >
+        <label
+          for="prescriptionComplete"
+          class="flex items-start gap-2"
+          [class.cursor-pointer]="canCompletePrescription()"
+          [class.cursor-not-allowed]="!canCompletePrescription()"
+        >
+          <p-checkbox
+            [ngModel]="completeActive()"
+            (ngModelChange)="toggleComplete($event === true)"
+            [binary]="true"
+            [disabled]="!canCompletePrescription()"
+            inputId="prescriptionComplete"
+          />
+          <!-- La regla va dentro del `label`: el lector de pantalla la lee con la casilla. -->
+          <span class="text-sm font-semibold leading-snug text-slate-800">
+            {{ 'checkout.prescriptionComplete' | translate }}
+            <span class="mt-1 block text-xs font-normal text-slate-600">
+              {{ completeHintKey() | translate: { rate: (completeRate() | number: '1.0-2') } }}
+            </span>
+          </span>
+        </label>
+        @if (completeActive() && completeDoctor(); as doctor) {
+          <p class="mt-1 pl-6.5 text-xs font-semibold tabular-nums text-emerald-900">
+            {{
+              'checkout.complete.preview'
+                | translate
+                  : { doctor: doctor.name, amount: (completeCommission() | number: '1.2-2') }
+            }}
+          </p>
+        }
+      </div>
+
       <!-- Receta plegable: obligatoria (y abierta) en los grupos que la exigen, pero
            siempre alcanzable para registrarla como trazabilidad voluntaria. -->
       <div class="rounded-xl border border-slate-200">
@@ -459,7 +499,7 @@
                   inputmode="numeric"
                   maxlength="8"
                   [ngModel]="doctorLicense()"
-                  (ngModelChange)="doctorLicense.set($event ?? ''); selectedDoctorId.set(null)"
+                  (ngModelChange)="editLicense($event ?? '')"
                   [placeholder]="'checkout.doctorLicensePlaceholder' | translate"
                   [attr.aria-required]="needsPrescription()"
                   [attr.aria-invalid]="isBlocked('prescription') ? 'true' : null"
@@ -489,20 +529,6 @@
                 />
               </div>
             </div>
-
-            @if (selectedDoctorId()) {
-              <label class="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                <p-checkbox
-                  [ngModel]="prescriptionComplete()"
-                  (ngModelChange)="prescriptionComplete.set($event === true)"
-                  [binary]="true"
-                  inputId="prescriptionComplete"
-                />
-                <span class="text-xs font-medium leading-snug text-slate-700">
-                  {{ 'checkout.prescriptionComplete' | translate }}
-                </span>
-              </label>
-            }
 
             @if (needsRetention()) {
               <label

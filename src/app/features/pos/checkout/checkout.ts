@@ -58,6 +58,10 @@ import {
   lineTaxable,
   servicesTotalOf,
 } from '../../../shared/utils/cart-line';
+import {
+  prescriptionCommissionAmount,
+  prescriptionRateOf,
+} from '../../../shared/utils/complete-prescription';
 import { previewTaxSummary } from '../../../shared/utils/taxes';
 import { formatCountdown, pointOrderSecondsLeft } from '../../../shared/utils/point-order';
 import { CashDrawerService } from '../services/cash-drawer.service';
@@ -275,10 +279,37 @@ export class Checkout {
   /** `null` = otro médico, capturado a mano. */
   readonly selectedDoctorId = signal<string | null>(null);
   /**
-   * El cliente surtió toda la receta: genera comisión al doctor registrado (la
-   * tasa y el monto los decide el backend). Sin doctor de la lista no aplica.
+   * El cliente surtió toda la receta: el doctor registrado gana un % del total de
+   * la venta (el monto que se paga lo decide el backend). La casilla se ve en
+   * todas las ventas, pero solo se activa con al menos un servicio en el ticket.
    */
   readonly prescriptionComplete = signal(false);
+  readonly canCompletePrescription = computed(
+    () => this.serviceLines().length > 0 && this.doctorOptions().length > 0,
+  );
+  /** Marcada **y** permitida: es lo único que se manda y lo único que exige doctor. */
+  readonly completeActive = computed(
+    () => this.prescriptionComplete() && this.canCompletePrescription(),
+  );
+  /** Regla o motivo que acompaña a la casilla, siempre visible (llave de i18n). */
+  readonly completeHintKey = computed(() => {
+    if (!this.serviceLines().length) {
+      return 'checkout.complete.needsService';
+    }
+    return this.doctorOptions().length
+      ? 'checkout.complete.rule'
+      : 'checkout.complete.needsRegisteredDoctor';
+  });
+  readonly completeDoctor = computed(
+    () => this.doctorOptions().find((option) => option.id === this.selectedDoctorId()) ?? null,
+  );
+  /** Tasa a mostrar en la regla: la del doctor elegido, o la de omisión. */
+  readonly completeRate = computed(() => prescriptionRateOf(this.completeDoctor()));
+  readonly completeCommission = computed(() =>
+    prescriptionCommissionAmount(this.total(), this.completeRate()),
+  );
+  /** Doctor que llenó la propia casilla: al desmarcarla se quita solo ese. */
+  private autoFilledDoctorId: string | null = null;
   readonly prescriptionFolio = signal('');
   /** Confirmación física: la receta se quedó en la farmacia (grupos I a III). */
   readonly prescriptionRetained = signal(false);
@@ -350,7 +381,14 @@ export class Checkout {
       folio: this.prescriptionFolio(),
       retained: this.prescriptionRetained(),
     });
-    return key ? this.t(key, { labels: this.controlledGroupLabels().join(', ') }) : null;
+    if (key) {
+      return this.t(key, { labels: this.controlledGroupLabels().join(', ') });
+    }
+    // Sin doctor de la lista (o sin cédula válida) la receta no viaja y la comisión
+    // se perdería en silencio: mejor detener el cobro que descubrirlo en nómina.
+    return this.completeActive() && !(this.selectedDoctorId() && this.hasPrescriptionData())
+      ? this.t('checkout.complete.needsDoctor')
+      : null;
   });
 
   /**
@@ -1051,6 +1089,7 @@ export class Checkout {
     this.devicesError.set(null);
     this.selectedDoctorId.set(null);
     this.prescriptionComplete.set(false);
+    this.autoFilledDoctorId = null;
     this.doctorName.set('');
     this.doctorLicense.set('');
     this.prescriptionFolio.set('');
@@ -1068,16 +1107,73 @@ export class Checkout {
     this.billingEmail.set('');
   }
 
-  /** Elegir un doctor registrado llena sus datos; quitarlo deja los campos vacíos para otro médico. */
   /** Doctor de la lista y receta completa; nada si el médico se capturó a mano. */
-  private prescriptionDoctorRef(): { providerId?: string; complete?: boolean } {
+  private prescriptionDoctorRef(): {
+    providerId?: string;
+    complete?: boolean;
+    commissionRate?: number;
+  } {
     const providerId = this.selectedDoctorId();
     if (!providerId) {
       return {};
     }
-    return { providerId, ...(this.prescriptionComplete() ? { complete: true } : {}) };
+    return {
+      providerId,
+      ...(this.completeActive() ? { complete: true, commissionRate: this.completeRate() } : {}),
+    };
   }
 
+  /**
+   * Marca o desmarca la receta completa. Al marcar propone al médico: el que ya
+   * esté elegido, el que realizó los servicios del ticket (si es uno solo) o el
+   * único registrado; con varios posibles se abre el panel para que lo elijan.
+   */
+  toggleComplete(checked: boolean): void {
+    this.prescriptionComplete.set(checked);
+    if (!checked) {
+      if (this.autoFilledDoctorId && this.selectedDoctorId() === this.autoFilledDoctorId) {
+        this.pickDoctor(null);
+      }
+      this.autoFilledDoctorId = null;
+      return;
+    }
+    if (this.selectedDoctorId()) {
+      return;
+    }
+    // Un médico capturado a mano no se pisa: el cajero decide si lo cambia.
+    const suggested = this.doctorName().trim() ? null : this.suggestedDoctorId();
+    if (suggested) {
+      this.pickDoctor(suggested);
+      this.autoFilledDoctorId = suggested;
+    }
+    if (!suggested || !this.hasPrescriptionData()) {
+      this.prescriptionPanelOpen.set(true);
+    }
+  }
+
+  private suggestedDoctorId(): string | null {
+    const active = this.doctorOptions().map((doctor) => doctor.id);
+    const performers = [
+      ...new Set(this.serviceLines().flatMap((line) => (line.provider ? [line.provider.id] : []))),
+    ].filter((id) => active.includes(id));
+    if (performers.length === 1) {
+      return performers[0];
+    }
+    return active.length === 1 ? active[0] : null;
+  }
+
+  /**
+   * Teclear la cédula suelta al doctor de la lista solo si él ya traía una: si el
+   * panel no la tiene, el cajero la está completando y sigue siendo el mismo doctor.
+   */
+  editLicense(value: string): void {
+    if (this.completeDoctor()?.license) {
+      this.selectedDoctorId.set(null);
+    }
+    this.doctorLicense.set(value);
+  }
+
+  /** Elegir un doctor registrado llena sus datos; quitarlo deja los campos vacíos para otro médico. */
   pickDoctor(id: string | null): void {
     const provider = this.doctorOptions().find((option) => option.id === id) ?? null;
     this.selectedDoctorId.set(provider?.id ?? null);

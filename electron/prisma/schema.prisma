@@ -307,6 +307,8 @@ model ServiceProvider {
   license               String?
   /// El servicio manda si no se define.
   defaultCommissionRate Float?
+  /// % del total de la venta por receta completa. Null = 5 % por omisión.
+  prescriptionCommissionRate Float?
   isActive              Boolean  @default(true)
   updatedAt             DateTime
 

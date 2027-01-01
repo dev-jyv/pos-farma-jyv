@@ -446,6 +446,63 @@ describe('PosReports', () => {
       expect(component.commissionTotal()).toBe(80);
     });
 
+    it('la receta completa suma 5 % del total de la venta al doctor', async () => {
+      const prescription = {
+        doctorName: 'Dra. Ruiz',
+        doctorLicense: '191548',
+        providerId: partidaServicio.providerId!,
+        complete: true,
+      };
+      sales = [
+        sale({
+          total: 300,
+          items: [partidaProducto, partidaServicio],
+          servicesTotal: 200,
+          commissionTotal: 80,
+          prescription,
+        }),
+        // Sin servicio no aplica, aunque una caja anterior la haya marcado.
+        sale({ id: 'v2', total: 100, items: [partidaProducto], prescription }),
+      ];
+      listAll = () => of(sales);
+      await build();
+
+      expect(component.commissionsByProvider()).toEqual([
+        expect.objectContaining({
+          count: 1,
+          baseAmount: 200,
+          prescriptions: 1,
+          prescriptionAmount: 15,
+          commissionAmount: 95,
+        }),
+      ]);
+      expect(component.commissionTotal()).toBe(95);
+    });
+
+    it('usa la tasa con que se cobró, aunque el doctor ya no esté, y redondea en centavos', async () => {
+      const prescription = {
+        doctorName: 'Dra. Baja',
+        doctorLicense: '191548',
+        providerId: 'dr-baja',
+        complete: true,
+        commissionRate: 10,
+      };
+      sales = [
+        sale({ id: 'v1', total: 500, items: [partidaServicio], prescription }),
+        // 4.1 * 100 = 409.99…: en flotante daría 0.20 y el backend paga 0.21.
+        sale({
+          id: 'v2',
+          total: 4.1,
+          items: [partidaServicio],
+          prescription: { ...prescription, commissionRate: 5 },
+        }),
+      ];
+      listAll = () => of(sales);
+      await build();
+
+      expect(component.prescriptionCommissionTotal()).toBe(50.21);
+    });
+
     it('suma al mismo doctor de dos ventas distintas', async () => {
       sales = [
         sale({ id: 'v1', items: [partidaServicio], servicesTotal: 200, commissionTotal: 80 }),

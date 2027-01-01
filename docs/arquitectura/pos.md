@@ -206,12 +206,14 @@ con una sola la venta quedaría cobrada a medias.
 - Médico registrado: un `p-select` arriba del panel de receta lista `doctorOptions()`, los
   `ServiceCatalogService.providers` activos (los mismos de las comisiones de servicios).
   `pickDoctor()` llena `doctorName`/`doctorLicense`; limpiar la selección los vacía y editar
-  a mano nombre o cédula la suelta. Solo se muestra si hay doctores (con más de 5, con
+  a mano el nombre (o la cédula, si el doctor ya tenía una) la suelta. Solo se muestra si hay doctores (con más de 5, con
   filtro por nombre/cédula). Un doctor sin cédula en el panel obliga a capturarla.
-- Receta completa: con doctor de la lista, la casilla `prescriptionComplete`. El payload
+- Receta completa: la casilla `prescriptionComplete` se ve en todos los cobros; se activa solo
+  con al menos un servicio y un doctor registrado. El payload
   agrega `prescription.providerId` y, si se marcó, `complete: true` (`prescriptionDoctorRef`);
   con médico a mano no viaja ninguno. El backend calcula la comisión (tasa del doctor, 5 % por
-  omisión, sobre la base sin impuestos de la mercancía) y la nómina la paga.
+  omisión, sobre el total de la venta) y la nómina la paga. `commissionRate` viaja solo como
+  dato local: el backend lo descarta.
 - Facturación: `requiresInvoice`, `billingRfc`, `billingName`, `billingUsoCfdi` (G03,
   D01, S01) y `billingEmail` (`checkout.ts:155-166`). `billingOk()` pide RFC ≥ 12 y razón
   social (`checkout.ts:280-285`). Se prellena desde el cliente seleccionado

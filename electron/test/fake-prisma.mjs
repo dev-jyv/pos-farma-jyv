@@ -384,6 +384,7 @@ export function createFakePrisma() {
   db.serviceProvider = createModel(db, 'serviceProvider', () => ({
     license: null,
     defaultCommissionRate: null,
+    prescriptionCommissionRate: null,
     isActive: true,
     updatedAt: new Date('2026-09-07T10:00:00Z'),
   }));

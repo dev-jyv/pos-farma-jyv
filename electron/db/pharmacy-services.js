@@ -39,6 +39,7 @@ function toProviderDto(row) {
     name: row.name,
     license: row.license ?? null,
     defaultCommissionRate: row.defaultCommissionRate ?? null,
+    prescriptionCommissionRate: row.prescriptionCommissionRate ?? null,
     isActive: row.isActive,
   };
 }
@@ -66,6 +67,7 @@ function providerData(remote) {
     name: remote.name ?? '',
     license: remote.license ?? null,
     defaultCommissionRate: remote.defaultCommissionRate ?? null,
+    prescriptionCommissionRate: remote.prescriptionCommissionRate ?? null,
     isActive: remote.isActive !== false,
     updatedAt: toDateOrNow(remote.updatedAt),
   };

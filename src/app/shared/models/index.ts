@@ -357,6 +357,8 @@ export interface ServiceProvider {
   /** Cédula profesional. */
   license?: string | null;
   defaultCommissionRate?: number | null;
+  /** % del total de la venta por receta completa; `null` = 5 %. */
+  prescriptionCommissionRate?: number | null;
   isActive?: boolean;
 }
 
@@ -566,8 +568,16 @@ export interface SalePrescription {
   folio?: string;
   /** Doctor registrado (`ServiceProvider.id`) elegido de la lista. */
   providerId?: string;
-  /** El cliente surtió la receta completa: el backend acredita la comisión al doctor. */
+  /**
+   * El cliente surtió la receta completa: el backend acredita al doctor su % del
+   * total de la venta. Solo viaja si la venta lleva al menos un servicio.
+   */
   complete?: boolean;
+  /**
+   * Tasa vista al cobrar, para que el reporte local no cambie si después editan o
+   * dan de baja al doctor. Informativa: el backend la descarta y usa la suya.
+   */
+  commissionRate?: number;
 }
 
 export interface SaleBilling {

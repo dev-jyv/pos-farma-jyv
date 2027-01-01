@@ -197,6 +197,11 @@
             <div class="text-2xl font-bold tabular-nums text-slate-900">
               ${{ commissionTotal() | number: '1.2-2' }}
             </div>
+            @if (prescriptionCommissionTotal() > 0) {
+              <div class="text-xs text-slate-600">
+                {{ 'reports.prescriptionsIncluded' | translate: { amount: (prescriptionCommissionTotal() | number: '1.2-2') } }}
+              </div>
+            }
           </div>
           <div class="rounded-xl border border-(--pos-border) px-4 py-3">
             <div class="text-xs font-medium text-slate-600">{{ 'reports.servicesCash' | translate }}</div>
@@ -358,6 +363,7 @@
                   <th scope="col">{{ 'reports.performer' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'reports.procedures' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'reports.commissionBase' | translate }}</th>
+                  <th scope="col" class="text-right">{{ 'reports.prescriptions' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'reports.commissionAmount' | translate }}</th>
                 </tr>
               </ng-template>
@@ -366,6 +372,9 @@
                   <td class="text-sm">{{ row.name }}</td>
                   <td class="text-right text-sm tabular-nums">{{ row.count }}</td>
                   <td class="text-right text-sm tabular-nums">${{ row.baseAmount | number: '1.2-2' }}</td>
+                  <td class="text-right text-sm tabular-nums">
+                    {{ row.prescriptions }} · ${{ row.prescriptionAmount | number: '1.2-2' }}
+                  </td>
                   <td class="text-right text-sm font-bold tabular-nums">
                     ${{ row.commissionAmount | number: '1.2-2' }}
                   </td>
@@ -373,7 +382,7 @@
               </ng-template>
               <ng-template #footer>
                 <tr>
-                  <td colspan="3" class="text-sm font-bold">{{ 'reports.total' | translate }}</td>
+                  <td colspan="4" class="text-sm font-bold">{{ 'reports.total' | translate }}</td>
                   <td class="text-right text-sm font-bold tabular-nums">
                     ${{ commissionTotal() | number: '1.2-2' }}
                   </td>
@@ -381,7 +390,7 @@
               </ng-template>
               <ng-template #emptymessage>
                 <tr>
-                  <td colspan="4" class="!py-8 text-center text-sm text-slate-500">
+                  <td colspan="5" class="!py-8 text-center text-sm text-slate-500">
                     {{ 'reports.emptyServices' | translate }}
                   </td>
                 </tr>
